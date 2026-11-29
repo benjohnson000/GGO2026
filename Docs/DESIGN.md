@@ -116,6 +116,7 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 
 - Adding tiles dilutes the chance of drawing every other tile, and removing weak tiles or swapping them for stronger ones is the main way to improve a deck.
 - Once the deck is smaller than the grid, removing more tiles stops improving the odds of the rest, since all remaining tiles are already on the board.
+- Decided: **tile rewards are a pick of 3 offers.** Each offer is a number of copies of a reward tile plus a number of plain tiles, all of one random colour other than the reward tile's, so the deck's colours stay balanced. Later, once a run deck exists, the plain tiles may instead use the deck's least common colour.
 
 ## Grid
 
@@ -165,11 +166,62 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 - Block is lost at the **start of its owner's turn**, so the player's block lasts until the enemy has acted. Charms may change this (e.g. "only lose 50% of your block at the start of your turn").
 - Status effects (poison, stun, etc.) are a major part of the game and can be on either side.
 - **Poison:** ticks at the start of its owner's turn (so enemy poison ticks at the start of the enemy turn), dealing damage equal to its stacks, then loses a configurable number of stacks (1 by default). The poison asset can instead be set to tick after every swap (before the enemy countdown ticks).
+- **Status list:** decided, see [Status catalogue](#status-catalogue) below. Many are taken from Slay the Spire to save design time.
 - **Health bar:** rectangular (a decorative frame is planned). Each damaging status (poison, and later others such as burn or bleed) shows its upcoming damage as its own coloured band, so several can show at once. The preview allows for preserved block.
 - **Block display:** block appears on the health bar with its own icon and number, not among the status icons.
 - **Damage display:** the main fill moves back as each hit lands, revealing a differently coloured underfill, which catches up once all effects have resolved.
+- **Overkill:** decided, the enemy's health can go below 0. The killing blow and every hit after it (e.g. from the victory finale, where every remaining effect tile fires) keep counting down past zero. Overkill has no reward attached yet. The player's health stops at 0.
 - **Player health carries over** between encounters. This should be configurable in settings and changeable by a charm.
 - Charms and statuses hook into combat events such as damage taken (e.g. "whenever you take damage, apply 5 poison").
+
+### Status catalogue
+
+Decided list of statuses to add. Most come from Slay the Spire, adapted to swaps and the turn rules above. "Turn" always means its owner's turn (see Turns); timed statuses count turns, not swaps. Values (X, percentages) live on each status asset.
+
+General rules:
+
+- **Strength and Dexterity apply per tile.** Every damage or block effect that fires gets the bonus, so a 5-match of Strikes gets +5 × Strength.
+- **Vulnerable, Weak and Frail lose 1 stack at the start of their owner's turn**, not per swap. By default the first turn start after the status is applied is skipped, so N stacks last through the owner's next N turns (otherwise Weak 1 on the enemy would run out right before its attack). This is a toggle on each asset.
+- Built for now, following Slay the Spire (can be changed): additive modifiers (Strength) apply before multipliers (Weak, Vulnerable), rounded down once, then block. Thorns answers every attack hit, so once per tile.
+
+Core:
+
+| Status | Effect |
+|---|---|
+| **Strength** | +X damage on each damage effect (per tile). |
+| **Dexterity** | +X block on each block effect (per tile). |
+| **Vulnerable** | Takes 50% more attack damage. Lasts N turns. |
+| **Weak** | Deals 25% less attack damage. Lasts N turns. |
+| **Frail** | Gains 25% less block. Lasts N turns. |
+| **Artifact** | Negates the next debuff applied. Each stack negates one. |
+| **Thorns** | Deals X damage back to the attacker each time it is hit. |
+| **Regen** | Heals X at the start of its owner's turn, then loses 1 stack. |
+| **Ritual** | Gains X Strength at the start of each of its owner's turns. |
+
+Defensive:
+
+| Status | Effect |
+|---|---|
+| **Intangible** | Each hit deals at most 1 damage. Short duration (turns). |
+| **Metallicize** | Gains X block at the end of each of its owner's turns. |
+| **Plated Armor** | Gains X block at the end of each turn. Loses 1 stack whenever unblocked damage gets through. Fits the Armoured affix. |
+| **Buffer** | Prevents the next instance of health loss. Each stack prevents one. |
+| **Barricade** | Block is not lost at the start of its owner's turn. |
+| **Dread** | Works exactly like Slay the Spire 2's Doom: at the end of its owner's turn, if Dread stacks are at least its current health, it dies. Never decays. The player's turn ends when the enemy's intent fires (before it acts), the enemy's after its intent's actions. |
+
+Enemy powers (mostly on enemies, adapted to match-3):
+
+| Status | Effect |
+|---|---|
+| **Sharp Hide** | The player takes X damage each time they match a given colour. Tiles of that colour must be visibly marked on the board so the player can see which matches will hurt them. |
+| **Angry** | Gains X Strength each time it is hit. |
+| **Enrage** | Gains X Strength each time the player matches a given colour. |
+| **Hex** | Each match adds a black enemy tile to the player's pool. |
+| **Beat of Death** | The player takes 1 damage per swap. |
+| **Slow** | Takes 10% more damage per tile matched this turn. Rewards big cascades. |
+| **Invincible** | Caps the damage it can take per turn. Counters huge cascade turns. |
+| **Constricted** | Takes X damage at the start of its owner's turn. Never decays. |
+| **Mode Shift** | After taking X damage, the enemy changes stance (different intents or statuses). Fits the theme; may drive boss phases. |
 
 ### Enemy intents
 
@@ -245,6 +297,7 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 ## Open Questions
 
 - Does poison damage ignore block? (The poison asset has a toggle, on by default. Block is lost before poison ticks, so this only matters when block is preserved or gained again first.)
+- Status catalogue: where Intangible, Slow and Invincible go in the damage order (Strength, then Weak and Vulnerable, then block is built). When does "this turn" reset for Slow and Invincible? Do Constricted and Beat of Death ignore block?
 - Enemy tiles: does black match with other black tiles? Are enemy tiles removed from the pool when the encounter ends?
 - What boss phases change, given that board-shifting enemy actions are out of scope.
 - Enemy roster and affix list for the jam.

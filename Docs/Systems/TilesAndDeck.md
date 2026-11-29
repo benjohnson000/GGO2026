@@ -8,7 +8,7 @@ Design background: [DESIGN.md â€º Tiles](../DESIGN.md#tiles) and [â€º De
 | `TileDataSO` | ScriptableObject | Definition of a deck tile: name, colour, effects, shape, pattern, icon |
 | `Tile` | Plain C# | One physical tile, in the pool or on the board |
 | `TilePool` | Plain C# | The deck. Draw / return, fillers when empty |
-| `StartingDeckSO` | ScriptableObject | List of `DeckEntry` (tile + count) used to seed a pool |
+| `StartingDeckSO` | ScriptableObject | List of `DeckEntry` (tile + count) used to seed the run's `Deck` |
 | `DeckEntry` | Serializable | One line of a deck asset |
 | `TileColour` | Enum | Match colour |
 | `TileColourUtils` | Static | `All`, `IsMatchable`, `PickRandom` |
@@ -16,7 +16,7 @@ Design background: [DESIGN.md â€º Tiles](../DESIGN.md#tiles) and [â€º De
 ## Definition vs. instance
 
 - `TileDataSO` is the **design** of a tile. A deck can list it many times.
-- `Tile` is a **physical copy**. `StartingDeckSO.AddTo` creates one `new Tile(data)` per copy.
+- `Tile` is a **physical copy**. `Deck.AddTo(pool)` creates one `new Tile(data)` per copy at the start of each fight.
 - Tiles are compared **by reference**: three copies of "Red Plain" are three distinct tiles. `BoardView`
   relies on this to map each tile to its `TileView`.
 - `Tile.Colour` is copied from the data at construction.
@@ -66,7 +66,7 @@ public enum TileColour { None = 0, Red = 1, Blue = 2, Green = 4, Yellow = 8, Pur
   **Serialized in assets â€” append new values, never renumber.**
 - `None` (colourless) never matches, but is allowed in decks (e.g. colour bombs). Such a tile only leaves
   the board when an effect destroys it or, if it activates on swap, when swapped.
-- `StartingDeckSO.AddTo` logs an error and skips tiles whose colour is neither `None` nor in
+- `Deck.Add` logs an error and skips tiles whose colour is neither `None` nor in
   `TileColourUtils.All` (e.g. a leftover multi-colour value). Fillers must still have a matchable colour.
 - `TileColourUtils.All` is the authoritative list of matchable colours. If a colour is added (e.g. black
   enemy tiles, wild tiles), update `All` deliberately â€” it drives filler rolls and validation.
@@ -76,13 +76,60 @@ public enum TileColour { None = 0, Red = 1, Blue = 2, Green = 4, Yellow = 8, Pur
 **Create â€º GGO2026 â€º Starting Deck**. A list of `{ tile, count }`.
 
 ```csharp
-TilePool pool = new TilePool(config.FillerTiles, rng);
-startingDeck.AddTo(pool);
+Deck deck = new Deck();
+startingDeck.AddTo(deck);   // invalid colours are logged and skipped by Deck.Add
 ```
 
-It stands in for the run's deck until run state exists. When runs are built, the deck should become
-runtime data (a list of `Tile`s or `TileDataSO`s that persists between encounters) and the starting
-deck asset only seeds it.
+It only seeds the run's deck (below). `BoardView.startingDeck` is a fallback for when no `PlayerDeck` exists,
+e.g. playing the Game scene without the UI scene.
+
+## Run deck
+
+`Assets/Scripts/Deck/`. The deck persists across encounters and grows with tile rewards.
+
+| Type | Kind | Role |
+|---|---|---|
+| `Deck` | Plain C# | One `TileDataSO` per copy. `Tiles`, `Count`, `Add(data, count)` (validates colour), `AddTo(pool)` (fresh `Tile`s), `Changed` event |
+| `PlayerDeck` | `Singleton` in the UI scene | Owns the run's `Deck`, seeded from its `startingDeck` on Awake. The UI scene stays loaded, so the deck survives fight reloads |
+| `DeckScreen` | `Singleton` in the UI scene | `ShowAdded(data, count, origin)` flies added tiles to the deck icon (see below). The deck menu: one `TileCountView` per different tile, with its count, sorted by colour then name. Toggled by the top bar's Deck button, whose text shows the deck size |
+| `TileCountView` | MonoBehaviour (`Board/View/`) | On the `TileView` prefab: a `TileImage` and a count badge (`countFormat` `x{0}`, optional `hideSingleCount`) |
+
+- The deck holds definitions, not `Tile`s: each fight's `BoardView.Start` calls `deck.AddTo(pool)`, so fillers,
+  combos and board state never carry over.
+- Tiles are added by the [tile choice reward](Rewards.md#tile-offers) when an offer is picked: the reward tile ×
+  count and the plain tiles × plain count.
+- `DeckScreen` rebuilds its grid when opened and whenever the deck changes while it is open.
+- **Deck count follows playback**, like [coins](Coins.md#coinsview): the number on the Deck button is
+  `shownCount`, not `Deck.Count`. Whoever adds tiles calls `DeckScreen.ShowAdded(data, count, origin)`, which
+  flies up to `maxProjectilesPerAdd` (10) `tileProjectile`s, `launchInterval` (0.06 s) apart, from `origin` to
+  `FlyTarget` (the deck icon). Each is tinted with the tile's shape colour (from `palette`) if the style's
+  `tintWithTileColour` is on, and adds its share to the count, pulses the icon and plays `collectSound` when it
+  lands. With no projectile style the count goes up at once. Every addition needs a `ShowAdded`, or the count
+  falls behind. Projectiles are moved to the UI scene so they still land if the fight unloads.
+- While the deck menu is open the board ignores input (`MenuPanel.IsInputBlocked`, see
+  [Utilities](Utilities.md#menu-panels)).
+- No run reset yet: losing reloads the fight with the same deck. Removing tiles and saving the deck between
+  sessions aren't built.
+
+### Scene setup (UI scene)
+
+1. Add `PlayerDeck` to an object that stays active, e.g. `Canvas › TopBarMenu › Deck`, and assign the
+   starting deck. Clear `BoardView.startingDeck` in the Game scene or leave it as the fallback.
+2. On the `TileView` prefab root, add `TileCountView`: `tileImage` (the root's `TileImage`) and `countText` (the
+   TextBox (Normal) text).
+3. Add `DeckScreen` to an object that stays active (e.g. the same `Deck` button object):
+   - `panel`: `DeckMenu` (it has a `MenuPanel`)
+   - `layoutRoot`: `DeckMenu › panel › LayoutRoot`
+   - `itemPrefab`: `TileView`
+   - `toggleButton`: the Deck button
+   - `closeButton`: optional, a button inside the menu
+   - `deckCountText`: optional, the Deck button's text; shows the number of tiles in the deck (`deckCountFormat`,
+     default `{0}`) and updates as tiles land
+   - Flying tiles: `flyTarget` (the deck icon; defaults to the toggle button), `tileProjectile` (a
+     **Projectile Style**, e.g. a white tile-shaped sprite with `tintWithTileColour` on; its renderers need a
+     sorting layer/order above the UI canvas), `palette` (the board's), optional `pulseTarget` and `collectSound`
+4. Put `DeckMenu` after the other menus under `Canvas` so it draws on top. If it covers the top bar, give it a
+   close button, since the Deck button can't be clicked through it.
 
 ## TileDataSO
 

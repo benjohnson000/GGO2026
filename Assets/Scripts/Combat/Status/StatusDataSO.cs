@@ -25,7 +25,11 @@ namespace ggo2026
         [TextArea]
         [SerializeField] private string description;
 
+        [Tooltip("Harmful to its owner (Vulnerable, Weak, Frail, Poison). Artifact negates debuffs.")]
+        [SerializeField] private bool isDebuff;
+
         public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
+        public bool IsDebuff => isDebuff;
         public Sprite Icon => icon;
         public Color Colour => colour;
         public string Description => description;

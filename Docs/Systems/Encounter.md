@@ -34,8 +34,10 @@ bool over = encounter.IsOver, won = encounter.PlayerWon;
    takes its turn:
 
 ```
+EndTurn(Player)      // player turn-end triggers (Dread)
 StartTurn(Enemy)     // enemy block lost, enemy per-turn poison ticks
 intent actions       // queued in order, then resolved together
+EndTurn(Enemy)       // enemy turn-end triggers (Dread)
 StartTurn(Player)    // player block lost, player per-turn poison ticks
 pick next intent     // IntentChangedEvent, then SetCountdownAction(enemy, intent.Countdown)
 ```
@@ -82,7 +84,8 @@ implement `CreateAction` and `Describe`. It appears in the inspector's type pick
 
 - `EncounterView` builds the `Encounter` in `Awake` and calls `Begin()` in `Start`. It exposes
   `AdvanceSwap()` and `IsOver` for `BoardView`. Its optional `victoryRoot`/`defeatRoot` are shown when a
-  `CombatantDiedEvent` plays. When the enemy dies it waits `rewardDelay` (0.75 s), then opens the UI scene's
+  `CombatantDiedEvent` plays. When the enemy dies it waits for the board's playback to finish (the next `Settle()`) and then
+  `rewardDelay` (0.75 s), then opens the UI scene's
   [`RewardScreen`](Rewards.md) with the enemy's rewards; Skip/Continue calls `Restart()`. `Restart()` reloads the
   scene through `SceneController`; a button's OnClick can also call it.
 - `BoardView` calls `encounter.AdvanceSwap()` right after an accepted `TrySwap` and plays those events

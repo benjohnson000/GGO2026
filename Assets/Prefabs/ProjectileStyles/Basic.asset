@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ggo2026::ggo2026.ProjectileStyleSO
   prefab: {fileID: 8518397303934392627, guid: a3c9272a394810545b1a78137ed6cf25, type: 3}
   duration: 0.35
-  arcHeight: 1
-  arcSpread: 0.75
+  arcHeight: 2
+  arcSpread: 1
   easePower: 2
   faceDirection: 0
   impactPrefab: {fileID: 0}

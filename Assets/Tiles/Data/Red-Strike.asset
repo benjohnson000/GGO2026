@@ -15,6 +15,7 @@ MonoBehaviour:
   displayName: Strike
   colour: 1
   customSprite: {fileID: 0}
+  customSpriteOutline: 1
   shape: {fileID: -1698727347, guid: a1709d09918df0e4399d94d21e026674, type: 3}
   shapeColorSource: 1
   shapeColor: {r: 1, g: 1, b: 1, a: 1}

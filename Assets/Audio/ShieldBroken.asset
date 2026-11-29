@@ -17,4 +17,4 @@ MonoBehaviour:
   volume: 1
   minPitch: 1
   maxPitch: 1
-  minInterval: 0
+  minInterval: 0.01666667

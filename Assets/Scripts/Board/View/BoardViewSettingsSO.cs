@@ -47,6 +47,23 @@ namespace ggo2026
         [Min(0.01f)]
         [SerializeField] private float shuffleDuration = 0.4f;
 
+        [Header("Victory Finale")]
+        [Tooltip("Seconds after the winning swap finishes playing before the first tile of the finale fires.")]
+        [Min(0f)]
+        [SerializeField] private float finaleStartDelay = 0.4f;
+
+        [Tooltip("Seconds between one finale tile (and everything it set off) finishing and the next one firing.")]
+        [Min(0f)]
+        [SerializeField] private float finaleInterval = 0.2f;
+
+        [Tooltip("Each gap is this fraction of the one before, so the finale speeds up. 1 keeps a steady beat.")]
+        [Range(0.5f, 1f)]
+        [SerializeField] private float finaleAcceleration = 0.9f;
+
+        [Tooltip("The gap between finale tiles never shrinks below this.")]
+        [Min(0f)]
+        [SerializeField] private float finaleMinInterval = 0.04f;
+
         [Header("Line Blast")]
         [Tooltip("Optional. One arm of a striped tile's blast, drawn pointing along +X. Without it, pops still follow the blast's timing.")]
         [SerializeField] private LineBlast lineBlastPrefab;
@@ -104,6 +121,10 @@ namespace ggo2026
         public float SwapDuration => swapDuration;
         public float PopDuration => popDuration;
         public float PopInterval => popInterval;
+        public float FinaleStartDelay => finaleStartDelay;
+        public float FinaleInterval => finaleInterval;
+        public float FinaleAcceleration => finaleAcceleration;
+        public float FinaleMinInterval => finaleMinInterval;
         public float FallSpeed => fallSpeed;
         public float ShuffleDuration => shuffleDuration;
         public float DragThreshold => dragThreshold;

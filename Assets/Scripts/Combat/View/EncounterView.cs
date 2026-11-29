@@ -25,9 +25,12 @@ namespace ggo2026
         [Tooltip("Optional. Shown when the enemy dies. Not needed when the UI scene's RewardScreen is used.")]
         [SerializeField] private GameObject victoryRoot;
 
-        [Tooltip("Seconds after the enemy's death is shown before the reward screen opens.")]
+        [Tooltip("Seconds the reward screen waits once the winning swap has finished playing (every cascade and hit).")]
         [Min(0f)]
         [SerializeField] private float rewardDelay = 0.75f;
+
+        [Tooltip("Optional. Rewards every win gives, e.g. the tile choice, listed after the enemy's own rewards.")]
+        [SerializeField] private RewardListSO globalRewards;
 
         [Tooltip("Optional. Shown when the player dies.")]
         [SerializeField] private GameObject defeatRoot;
@@ -53,12 +56,19 @@ namespace ggo2026
         public bool IsOver => Encounter != null && Encounter.IsOver;
 
         /// <summary>True while events are waiting to be shown, e.g. behind a projectile still in flight.</summary>
-        public bool IsPlaying => queue.Count > 0;
+        public bool IsPlaying => queue.Count > 0 || detached.Count > 0;
 
         // Events waiting to be shown, in order. An event is shown only once it and everything before it is ready,
         // so a projectile still in flight holds back later events and the views never show them out of order.
         private readonly Queue<QueuedEvent> queue = new Queue<QueuedEvent>();
+
+        // Thorns hits in flight, in order. They left the queue when they launched so they don't hold up the hits
+        // behind them; only later events about the same combatant wait for them (see CanShow).
+        private readonly List<QueuedEvent> detached = new List<QueuedEvent>();
         private bool settlePending;
+
+        // Set when the enemy's death is shown; the rewards open at the next Settle, once the board has finished too.
+        private bool rewardsPending;
 
         private EnemyDataSO enemy;
         private readonly System.Random rng = new System.Random();
@@ -67,6 +77,13 @@ namespace ggo2026
         {
             public CombatEvent Event;
             public bool Ready;
+
+            // True once the hit's source has shown its attack pose, so it isn't shown again when the hit lands.
+            public bool AttackShown;
+
+            // Set for hits that fly from their source as soon as everything before them has been shown (Thorns).
+            public ProjectileStyleSO LaunchFromSource;
+            public Color LaunchColour;
         }
 
         // Built in Awake, from this component's own data only, so other objects can read it in their Start.
@@ -93,8 +110,8 @@ namespace ggo2026
 
             if (victoryRoot != null) victoryRoot.SetActive(false);
             if (defeatRoot != null) defeatRoot.SetActive(false);
-            if (playerView != null) playerView.Bind(Combat.Player, Combat.PreviewDamage(Combat.Player));
-            if (enemyView != null) enemyView.Bind(Combat.Enemy, Combat.PreviewDamage(Combat.Enemy));
+            if (playerView != null) playerView.Bind(Combat.Player, Combat.PreviewDamage(Combat.Player), playerData.Poses);
+            if (enemyView != null) enemyView.Bind(Combat.Enemy, Combat.PreviewDamage(Combat.Enemy), enemyData.Poses);
             Play(Encounter.Begin());
         }
 
@@ -126,7 +143,8 @@ namespace ggo2026
 
         /// <summary>
         /// Call when a whole chain of effects has been played. Once the last of it is shown, the health bars' underfills
-        /// catch up. An empty queue can't be used for this, as it also empties between cascades.
+        /// catch up and, if the enemy died in it, the reward screen opens. An empty queue can't be used for this, as it
+        /// also empties between cascades.
         /// </summary>
         public void Settle()
         {
@@ -139,9 +157,16 @@ namespace ggo2026
             foreach (CombatEvent combatEvent in events)
             {
                 QueuedEvent queued = new QueuedEvent { Event = combatEvent, Ready = true };
-                if (origin.HasValue && FliesToTarget(combatEvent) && TryLaunch(combatEvent, origin.Value, tileColour, style, queued))
+                if (TryDeferThorns(combatEvent, queued))
+                {
+                    // Launched from Flush once the hit that set it off has landed, with or without a tile.
+                    queued.Ready = false;
+                }
+                else if (origin.HasValue && FliesToTarget(combatEvent) && TryLaunch(combatEvent, origin.Value, tileColour, style, queued))
                 {
                     queued.Ready = false;
+                    // The attacker poses as the projectile leaves, not when it lands.
+                    queued.AttackShown = ShowAttack(combatEvent);
                 }
                 queue.Enqueue(queued);
             }
@@ -153,6 +178,23 @@ namespace ggo2026
         {
             return combatEvent is DamageEvent || combatEvent is BlockChangedEvent || combatEvent is HealedEvent
                 || combatEvent is StatusChangedEvent || combatEvent is CountdownChangedEvent;
+        }
+
+        /// <summary>
+        /// Thorns damage flies from the Thorns owner to the attacker, in the Thorns status's projectile (or the default)
+        /// and its bar colour, instead of from the tile. Returns false when it can't fly, so it shows instantly.
+        /// </summary>
+        private bool TryDeferThorns(CombatEvent combatEvent, QueuedEvent queued)
+        {
+            if (!(combatEvent is DamageEvent damage) || damage.Damage.Kind != DamageKind.Thorns) return false;
+
+            StatusDataSO status = damage.Damage.SourceStatus;
+            ProjectileStyleSO style = status is ThornsStatusSO thorns && thorns.Projectile != null ? thorns.Projectile : defaultProjectile;
+            if (style == null || style.Prefab == null || damage.Source == null || ViewFor(damage.Source) == null) return false;
+
+            queued.LaunchFromSource = style;
+            queued.LaunchColour = status != null ? status.BarColour : Color.white;
+            return true;
         }
 
         /// <summary>Launches a projectile at the event's target that marks <paramref name="queued"/> ready when it lands.</summary>
@@ -176,6 +218,19 @@ namespace ggo2026
             return true;
         }
 
+        /// <summary>
+        /// Shows the attack pose on the view of whoever dealt <paramref name="combatEvent"/>, if it is a hit with a source
+        /// (so not poison). Returns true if it was one.
+        /// </summary>
+        private bool ShowAttack(CombatEvent combatEvent)
+        {
+            if (!(combatEvent is DamageEvent damage) || damage.Source == null) return false;
+
+            CombatantView sourceView = ViewFor(damage.Source);
+            if (sourceView != null) sourceView.ShowAttack();
+            return true;
+        }
+
         private CombatantView ViewFor(Combatant combatant)
         {
             if (playerView != null && playerView.Combatant == combatant) return playerView;
@@ -183,19 +238,89 @@ namespace ggo2026
             return null;
         }
 
-        /// <summary>Shows queued events from the front until one is still waiting.</summary>
+        /// <summary>
+        /// Shows queued events from the front until one is still waiting. A Thorns hit at the front launches straight
+        /// away and leaves the queue, so the hits behind it keep landing while it flies.
+        /// </summary>
         private void Flush()
         {
-            while (queue.Count > 0 && queue.Peek().Ready)
+            while (true)
             {
-                Show(queue.Dequeue().Event);
+                ShowLandedThorns();
+                if (queue.Count == 0) break;
+
+                QueuedEvent front = queue.Peek();
+                if (front.LaunchFromSource != null)
+                {
+                    queue.Dequeue();
+                    LaunchThorns(front);
+                    // Look again: a projectile that lands at once has already been shown by a nested Flush.
+                    continue;
+                }
+                if (!front.Ready || IsWaitingForThorns(front.Event)) break;
+
+                queue.Dequeue();
+                if (!front.AttackShown) ShowAttack(front.Event);
+                Show(front.Event);
             }
 
-            if (!settlePending || queue.Count > 0) return;
+            if (!settlePending || queue.Count > 0 || detached.Count > 0) return;
 
             settlePending = false;
             if (playerView != null) playerView.Settle();
             if (enemyView != null) enemyView.Settle();
+
+            if (rewardsPending)
+            {
+                rewardsPending = false;
+                StartCoroutine(ShowRewardsAfterDelay());
+            }
+        }
+
+        /// <summary>Flies a Thorns hit from its owner to the attacker, outside the queue. It shows when it lands.</summary>
+        private void LaunchThorns(QueuedEvent queued)
+        {
+            ProjectileStyleSO style = queued.LaunchFromSource;
+            queued.LaunchFromSource = null;
+            queued.Ready = false;
+            detached.Add(queued);
+
+            // The Thorns owner lashes out as its projectile leaves.
+            queued.AttackShown = ShowAttack(queued.Event);
+            CombatantView sourceView = ViewFor(((DamageEvent)queued.Event).Source);
+            // TryLaunch's callback marks it ready and flushes, which shows it.
+            if (sourceView == null || !TryLaunch(queued.Event, sourceView.HitPoint.position, queued.LaunchColour, style, queued))
+            {
+                queued.Ready = true;
+            }
+        }
+
+        /// <summary>Shows Thorns hits that have landed, in launch order.</summary>
+        private void ShowLandedThorns()
+        {
+            while (detached.Count > 0 && detached[0].Ready)
+            {
+                CombatEvent landed = detached[0].Event;
+                detached.RemoveAt(0);
+
+                // Only on the combatant it hit. The other view has already shown later events, and this event's
+                // older preview of that side would step its health bar back.
+                CombatantView view = ViewFor(landed.Target);
+                if (view != null) view.Apply(landed);
+            }
+        }
+
+        /// <summary>
+        /// Events about a combatant wait for Thorns hits still flying at it, so its health and block never step back
+        /// to older values. Events about the other side go ahead.
+        /// </summary>
+        private bool IsWaitingForThorns(CombatEvent combatEvent)
+        {
+            foreach (QueuedEvent flying in detached)
+            {
+                if (flying.Event.Target == combatEvent.Target) return true;
+            }
+            return false;
         }
 
         private void Show(CombatEvent combatEvent)
@@ -207,12 +332,13 @@ namespace ggo2026
             {
                 bool playerWon = died.Target == Combat.Enemy;
                 ShowResult(playerWon);
-                if (playerWon) StartCoroutine(ShowRewardsAfterDelay());
+                // The death can land mid-cascade; the board calls Settle once its whole playback is over.
+                if (playerWon) rewardsPending = true;
             }
         }
 
         /// <summary>
-        /// Opens the UI scene's <see cref="RewardScreen"/> with this enemy's rewards. Continuing from it starts the next
+        /// Opens the UI scene's <see cref="RewardScreen"/> with this enemy's rewards, then the global ones. Continuing from it starts the next
         /// fight, which for now means reloading this one (there is no map or run state yet).
         /// </summary>
         private IEnumerator ShowRewardsAfterDelay()
@@ -227,6 +353,7 @@ namespace ggo2026
             }
 
             List<Reward> rewards = enemy != null ? enemy.CreateRewards(rng) : new List<Reward>();
+            if (globalRewards != null) globalRewards.CreateRewards(rng, rewards);
             screen.Show(rewards, () =>
             {
                 // The fight's scene may already be unloading.

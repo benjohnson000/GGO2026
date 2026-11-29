@@ -14,7 +14,7 @@ namespace ggo2026
         [Tooltip("Picked at random, by weight, each time the previous intent fires. With none, the enemy never acts.")]
         [SerializeField] private List<EnemyIntent> intents = new List<EnemyIntent>();
 
-        [Tooltip("Shown on the reward screen after this enemy is defeated, in this order.")]
+        [Tooltip("Shown on the reward screen after this enemy is defeated, in this order, before the rewards every win gives (EncounterView › Global Rewards).")]
         [SerializeReference, Polymorphic] private List<RewardSource> rewards = new List<RewardSource> { new CoinRewardSource(10) };
 
         public IReadOnlyList<EnemyIntent> Intents => intents;
@@ -25,11 +25,7 @@ namespace ggo2026
         public List<Reward> CreateRewards(System.Random rng)
         {
             List<Reward> result = new List<Reward>();
-            foreach (RewardSource source in rewards)
-            {
-                Reward reward = source?.Create(rng);
-                if (reward != null) result.Add(reward);
-            }
+            RewardSource.CreateAll(rewards, rng, result);
             return result;
         }
     }

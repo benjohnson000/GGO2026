@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ggo2026::benjohnson.SoundProfileSO
   clips:
   - {fileID: 8300000, guid: e95b712a8de496d489be868753f27ce4, type: 3}
-  volume: 0.6
+  volume: 0.45
   minPitch: 0.9
-  maxPitch: 0.92
+  maxPitch: 0.9
   minInterval: 0.016666668

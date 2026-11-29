@@ -12,6 +12,7 @@ from here.** Use these before writing new infrastructure.
 | [Input](#input) | `InputManager.cs` | Pointer press / move / release events |
 | [Audio](#audio) | `Sound/` | One-shot SFX and looping music |
 | [Save/load](#saveload) | `SaveLoad/SaveLoadSystem.cs` | JSON files in `persistentDataPath` |
+| [Menu panels](#menu-panels) | `MenuPanel.cs` | UI panels that slide up into view and back down to hide |
 | [Misc](#misc) | `Utilities.cs`, `CanvasCameraAssigner.cs`, `MatchWorldCanvasToCamera.cs`, `DisableOnStart.cs`, `RendererTint.cs`, `PixelOutline.cs`, `GraphicFlash.cs`, `ScrollingSprite.cs`, `Bob.cs` | Small helpers |
 
 ## Singleton<T>
@@ -180,6 +181,31 @@ SaveLoadSystem.Exists("run"); SaveLoadSystem.Delete("run");
 - Prefer `TryLoad` over `Load` (which returns `null`/default silently on failure).
 - File names are validated; invalid characters throw `ArgumentException`.
 - On WebGL, `persistentDataPath` is IndexedDB-backed — test saving there if WebGL is chosen.
+
+## Menu panels
+
+`MenuPanel` goes on a UI panel object (it adds a `CanvasGroup`). Where the panel sits in the editor is where it
+rests when shown.
+
+```csharp
+panel.Show();                    // activates, slides up from below the canvas
+panel.Hide(() => ClearRows());   // slides down, deactivates, then calls back
+MenuPanel.SetShown(go, false, onHidden); // animated if go has a MenuPanel, else SetActive
+MenuPanel.GetShown(go);                  // IsShown, else activeSelf
+```
+
+- The hidden position is worked out on every show and hide: the panel's top edge goes `extraDistance` below
+  the bottom of the root canvas, so it stays correct when the canvas resizes.
+- `duration` (0.35 s), `showCurve` (ease out), `hideCurve` (ease in), `useUnscaledTime` (on).
+- Clicks are blocked (`CanvasGroup.blocksRaycasts`) while it moves. `interactable` is left alone so buttons
+  don't flash their disabled tint.
+- `Show` during a hide slides back from where it is and drops the hide's callback; `Show` on a shown panel
+  does nothing. `HideImmediate` skips the slide. `Shown` / `Hidden` events fire when a slide finishes.
+- Deactivating the object from outside stops the slide and drops the pending callback.
+- Callers use `SetShown` / `GetShown` so a panel works with or without a `MenuPanel` on it.
+- `blocksGameInput` (on by default): while the panel is active, the static `MenuPanel.IsInputBlocked` is true.
+  Gameplay input checks it (`BoardView` ignores the pointer), so nothing happens behind an open menu. A panel
+  left active in the scene with no script to hide it blocks the board until it is closed.
 
 ## Misc
 

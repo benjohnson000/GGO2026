@@ -14,7 +14,7 @@ namespace ggo2026
         public override DamageInfo CreateTurnStartDamage()
         {
             // Nobody deals poison damage, so it gets no outgoing modifiers.
-            return new DamageInfo(null, Owner, Stacks, DamageKind.Status) { IgnoresBlock = settings.IgnoresBlock };
+            return new DamageInfo(null, Owner, Stacks, DamageKind.Status) { IgnoresBlock = settings.IgnoresBlock, SourceStatus = Data };
         }
 
         public override void OnTurnStarted(Combat combat, Combatant combatant)

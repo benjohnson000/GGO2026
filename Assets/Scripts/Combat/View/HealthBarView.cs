@@ -47,8 +47,10 @@ namespace ggo2026
         [SerializeField] private HealthBarSettingsSO settings;
 
         private readonly List<Image> statusFills = new List<Image>();
+        private Image killFill;
 
         private Color healthColour;
+        private Color healthTextColour;
         private HealthBarSettingsSO activeSettings;
         private HealthBarModel model;
         private int maxHealth;
@@ -107,7 +109,12 @@ namespace ggo2026
         /// <param name="preview">Null shows no status bands.</param>
         public void Show(int health, int block, DamagePreview preview)
         {
-            if (healthText != null) healthText.text = $"{health} / {maxHealth}";
+            if (healthText != null)
+            {
+                // Health below 0 is overkill on a defeated enemy; the bar itself stays empty.
+                healthText.text = $"{health} / {maxHealth}";
+                if (model != null) healthText.color = health < 0 ? activeSettings.OverkillTextColour : healthTextColour;
+            }
             // New block cancels a break; so does one cut short by disabling the bar. A break in progress keeps the root.
             if (block > 0 || breakRoutine == null) StopBreak();
             // Losing block, or being disabled, ends an appear. More block while it plays lets it finish.
@@ -136,6 +143,7 @@ namespace ggo2026
 
             healthFill.color = block > 0 ? activeSettings.BlockedHealthColour : healthColour;
             SetEnd(healthFill, end);
+            DrawKillThreshold(preview, end);
             DrawUnderfill();
         }
 
@@ -174,6 +182,7 @@ namespace ggo2026
         private void Build()
         {
             healthColour = healthFill.color;
+            if (healthText != null) healthTextColour = healthText.color;
             activeSettings = settings != null ? settings : ScriptableObject.CreateInstance<HealthBarSettingsSO>();
             model = new HealthBarModel(activeSettings.HoldDuration, activeSettings.DrainDuration);
 
@@ -241,6 +250,29 @@ namespace ggo2026
             Vector3 scale = fill.localScale;
             scale.x = maxHealth > 0 ? Mathf.Clamp01(value / maxHealth) : 0f;
             fill.localScale = scale;
+        }
+
+        /// <summary>
+        /// A band from the empty end over the health a status (Dread) will kill at, in front of the health fill. It stops
+        /// where the health fill does, so status bands stay visible; covering the whole fill means the check is lethal.
+        /// </summary>
+        private void DrawKillThreshold(DamagePreview preview, int healthEnd)
+        {
+            int threshold = preview != null && preview.KillStatus != null ? preview.KillThreshold : 0;
+            if (threshold <= 0)
+            {
+                if (killFill != null) SetEnd(killFill, 0f);
+                return;
+            }
+
+            if (killFill == null)
+            {
+                killFill = CreateLayer("Kill Threshold Fill");
+                // Directly in front of the health fill, still behind any frame and text.
+                killFill.transform.SetSiblingIndex(healthFill.transform.GetSiblingIndex());
+            }
+            killFill.color = preview.KillStatus.BarColour;
+            SetEnd(killFill, Mathf.Min(threshold, healthEnd));
         }
 
         private void DrawUnderfill()

@@ -51,7 +51,8 @@ All spawned tiles start `Height` cells above their target, so the whole board dr
 2. Swaps the cells and checks `MatchFinder.HasMatchThrough` at both cells. A swap involving a tile
    with an `ActivatesOnSwap` effect (colour bomb) is always accepted, match or not.
 3. No match → swaps back, emits `SwapEvent(accepted: false)`. **Does not** increment `SwapCount`.
-4. Match → emits `SwapEvent(accepted: true)`, increments `SwapCount`, then `Resolve` and `EnsureValidMove`.
+4. Match → emits `SwapEvent(accepted: true)`, increments `SwapCount`, then `Resolve` and `EnsureValidMove`
+   (skipped once the fight is over).
 
 ## Resolve loop (cascades)
 
@@ -73,6 +74,7 @@ loop:
             effect.Activate(context) → TileEffectActivatedEvent (or null)
             Combat.Resolve() → its CombatEvents
             destroy each of its Targets (TileDestroyedEvent each; their effects queue with this as the cause)
+    refill off (victory finale)?      → ApplyGravity, cascade++, loop (no combos, no refill)
     place combo tiles                 → ComboCreatedEvent per combo
     ApplyGravity                      → TileMovedEvent per tile that fell
     Refill (pool.Draw per empty cell) → TileSpawnedEvent per new tile
@@ -84,6 +86,27 @@ loop:
   (as the design intends).
 - Refill draws plainly from the pool; it does *not* avoid matches. Those become cascades.
 - `MaxCascades` (100) stops an endless chain and logs a warning.
+- The swap that wins the fight resolves normally, refills and combos included, so the finale starts on a full
+  board. Only the reshuffle is skipped once someone has died (`Board.IsFightOver`).
+- In the [victory finale](#victory-finale), `Resolve` runs with refill off: nothing new spawns (no combo tiles,
+  no refill), but the tiles left still fall and any matches they make still resolve, so the board ends with gaps
+  at the top.
+
+## Victory finale
+
+`ResolveFinale()` is called by `BoardView` once the fight is won and the winning swap has played:
+
+```
+collect every tile with effects on the board, shuffle them
+for each one still on the board (an earlier one's effects may have destroyed it):
+    FinaleTriggerEvent(tile, cell, index)
+    destroy it → TileDestroyedEvent, its effects fire and chain as usual
+ApplyGravity
+Resolve (no swap, refill off): cascades without spawning, as above
+```
+
+There is no gravity between triggers, so each tile is still where it was found. Damage keeps landing on the
+dead enemy and takes its health below 0 ([overkill](Combat.md#overkill)); block, heals and coins also apply.
 
 ## Reshuffle
 
@@ -231,6 +254,7 @@ queues the action from `CreateAction(context)` and returns a plain `TileEffectAc
 | `MatchEvent` | `Group`, `Cascade` | A match group is found. Followed by its `TileDestroyedEvent`s |
 | `TileDestroyedEvent` | `Tile`, `Cell` | A tile is cleared and returned to the pool (combos and fillers are discarded) |
 | `TileEffectActivatedEvent` | `Effect`, `Tile`, `Cell`, `Targets`, `CombatEvents` | One effect of a destroyed tile fires (one event per effect that did something). Followed by the `TileDestroyedEvent`s it causes |
+| `FinaleTriggerEvent` | `Tile`, `Cell`, `Index` | The [victory finale](#victory-finale) is about to destroy this tile. Followed by its `TileDestroyedEvent` and everything it sets off |
 | `LineClearActivatedEvent` | + `Axis` | Subclass for `LineClearEffect` |
 | `ColourBombActivatedEvent` | + `Colour` | Subclass for `ColourBombEffect`. `None` = whole board |
 | `LaserActivatedEvent` | – | Subclass for `LaserEffect`. `Targets` are the cells shot, nearest first |

@@ -8,5 +8,11 @@ namespace ggo2026
 
         /// <summary>Status effects such as poison.</summary>
         Status,
+
+        /// <summary>Damage dealt back by Thorns. Not an attack, so Strength, Weak, Vulnerable and Thorns ignore it.</summary>
+        Thorns,
+
+        /// <summary>The killing hit from Dread: all remaining health, ignoring block.</summary>
+        Dread,
     }
 }

@@ -88,6 +88,12 @@ namespace ggo2026
             return Execute(new StartTurnAction(combatant));
         }
 
+        /// <summary>Ends a combatant's turn: logs it, then fires turn-end triggers.</summary>
+        public List<CombatEvent> EndTurn(Combatant combatant)
+        {
+            return Execute(new EndTurnAction(combatant));
+        }
+
         /// <summary>
         /// Runs queued actions until none are left, including any that listeners queue along the way.
         /// Called during a resolve (by a listener), it returns an empty list and the outer resolve carries on.
@@ -131,6 +137,18 @@ namespace ggo2026
             List<PreviewedDamage> hits = null;
             int health = combatant.Health;
             int block = -1; // Worked out only if something is going to hit.
+            int killThreshold = 0;
+            StatusDataSO killStatus = null;
+
+            foreach (StatusEffect status in combatant.Statuses)
+            {
+                int threshold = status.KillThreshold;
+                if (threshold > killThreshold)
+                {
+                    killThreshold = threshold;
+                    killStatus = status.Data;
+                }
+            }
 
             foreach (StatusEffect status in combatant.Statuses)
             {
@@ -149,31 +167,45 @@ namespace ggo2026
                 if (hits == null) hits = new List<PreviewedDamage>();
                 hits.Add(new PreviewedDamage(status.Data, healthLost));
             }
-            return hits != null ? new DamagePreview(hits) : DamagePreview.None;
+            if (hits == null && killThreshold <= 0) return DamagePreview.None;
+            return new DamagePreview((IReadOnlyList<PreviewedDamage>)hits ?? Array.Empty<PreviewedDamage>(), killThreshold, killStatus);
         }
 
         internal void ResolveDamage(DamageInfo damage)
         {
             Combatant target = damage.Target;
-            if (!IsInFight(target) || target.IsDead) return;
+            if (!IsInFight(target)) return;
+
+            // Overkill: the enemy's health can go below 0, and hits on a dead enemy keep landing (e.g. during the
+            // victory finale). The player's health stops at 0, and a dead player takes no more hits.
+            bool overkill = target == Enemy;
+            if (target.IsDead && !overkill) return;
 
             ModifyDamage(damage, buffer);
-            SplitDamage(damage, target.Block, target.Health, out int blocked, out int healthLost);
+            SplitDamage(damage, target.Block, overkill ? int.MaxValue : target.Health, out int blocked, out int healthLost);
             target.Block -= blocked;
             target.Health -= healthLost;
 
             DamageEvent damageEvent = new DamageEvent(damage, blocked, healthLost);
             Log(damageEvent);
+
+            // A dead enemy's hits are for show: no triggers, so statuses and charms can't keep acting after the fight.
+            if (target.IsDead) return;
             foreach (CombatListener listener in GetListeners(target)) listener.OnDamageDealt(this, damageEvent);
 
-            if (target.Health == 0) Kill(target);
+            if (target.Health <= 0) Kill(target);
         }
 
         internal void ResolveGainBlock(Combatant target, int amount)
         {
             if (!IsInFight(target) || target.IsDead) return;
 
-            foreach (CombatListener listener in GetListenersOwnedBy(target)) amount = listener.ModifyBlockGained(this, amount);
+            List<CombatListener> owned = GetListenersOwnedBy(target);
+            foreach (CombatListener listener in owned) amount = listener.ModifyBlockGained(this, amount);
+
+            float multiplier = 1f;
+            foreach (CombatListener listener in owned) multiplier *= listener.GetBlockGainedMultiplier(this, amount);
+            amount = ApplyMultiplier(amount, multiplier);
             if (amount <= 0) return;
 
             ChangeBlock(target, target.Block + amount);
@@ -194,7 +226,10 @@ namespace ggo2026
 
         internal void ResolveStatus(Combatant target, StatusDataSO data, int stacks)
         {
-            if (!IsInFight(target) || target.IsDead || data == null || stacks == 0) return;
+            if (!IsInFight(target) || data == null || stacks == 0) return;
+            // Like overkill hits, statuses still land on a dead enemy for show (e.g. during the victory finale).
+            if (target.IsDead && target != Enemy) return;
+            if (stacks > 0 && !target.IsDead && TryNegateStatus(target, data, stacks)) return;
 
             StatusEffect status = target.GetStatus(data);
             int oldStacks = status != null ? status.Stacks : 0;
@@ -219,6 +254,9 @@ namespace ggo2026
 
             StatusChangedEvent statusEvent = new StatusChangedEvent(target, data, oldStacks, newStacks);
             Log(statusEvent);
+
+            // No triggers on a dead enemy, as with its hits.
+            if (target.IsDead) return;
             foreach (CombatListener listener in GetListeners(target)) listener.OnStatusChanged(this, statusEvent);
         }
 
@@ -232,6 +270,14 @@ namespace ggo2026
             if (lost > 0) ChangeBlock(combatant, combatant.Block - lost);
 
             foreach (CombatListener listener in GetListeners(combatant)) listener.OnTurnStarted(this, combatant);
+        }
+
+        internal void ResolveEndTurn(Combatant combatant)
+        {
+            if (!IsInFight(combatant) || combatant.IsDead) return;
+
+            Log(new TurnEndedEvent(combatant));
+            foreach (CombatListener listener in GetListeners(combatant)) listener.OnTurnEnded(this, combatant);
         }
 
         internal void ResolveEndSwap()
@@ -256,6 +302,10 @@ namespace ggo2026
             foreach (CombatListener listener in GetListeners(target)) listener.OnCountdownChanged(this, countdownEvent);
         }
 
+        /// <summary>
+        /// Additive modifiers first (Strength, charms), then multipliers (Weak, Vulnerable), rounded down once at the
+        /// end, as in Slay the Spire.
+        /// </summary>
         private void ModifyDamage(DamageInfo damage, List<CombatListener> into)
         {
             if (damage.Source != null)
@@ -264,7 +314,40 @@ namespace ggo2026
             }
             foreach (CombatListener listener in GetListenersOwnedBy(damage.Target, into)) listener.ModifyIncomingDamage(this, damage);
 
-            damage.Amount = Mathf.Max(0, damage.Amount);
+            float multiplier = 1f;
+            if (damage.Source != null)
+            {
+                foreach (CombatListener listener in GetListenersOwnedBy(damage.Source, into)) multiplier *= listener.GetOutgoingDamageMultiplier(this, damage);
+            }
+            foreach (CombatListener listener in GetListenersOwnedBy(damage.Target, into)) multiplier *= listener.GetIncomingDamageMultiplier(this, damage);
+
+            damage.Amount = Mathf.Max(0, ApplyMultiplier(damage.Amount, multiplier));
+        }
+
+        private static int ApplyMultiplier(int amount, float multiplier)
+        {
+            if (amount <= 0 || Mathf.Approximately(multiplier, 1f)) return amount;
+            // The small margin stops float error rounding an exact result down (e.g. 4 x 0.75 coming out as 2.9999).
+            return Mathf.Max(0, Mathf.FloorToInt(amount * multiplier + 0.0001f));
+        }
+
+        /// <summary>
+        /// Asks the target's listeners whether to cancel a status application. A status that negates it loses a stack
+        /// at once rather than through the queue, so a second debuff in the same resolve already sees it gone.
+        /// </summary>
+        private bool TryNegateStatus(Combatant target, StatusDataSO data, int stacks)
+        {
+            CombatListener negator = null;
+            foreach (CombatListener listener in GetListenersOwnedBy(target))
+            {
+                if (!listener.NegatesStatus(this, data, stacks)) continue;
+                negator = listener;
+                break;
+            }
+            if (negator == null) return false;
+
+            if (negator is StatusEffect negatingStatus) ResolveStatus(target, negatingStatus.Data, -1);
+            return true;
         }
 
         private static void SplitDamage(DamageInfo damage, int block, int health, out int blocked, out int healthLost)

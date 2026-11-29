@@ -14,3 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: ggo2026::ggo2026.CombatantDataSO
   displayName: Player
   maxHealth: 50
+  poses:
+    idle: {fileID: 1922645532, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attack: {fileID: 408498418, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    hurt: {fileID: 1526079743, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    defeated: {fileID: -733304902, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attackDuration: 0.4
+    hurtDuration: 0.4

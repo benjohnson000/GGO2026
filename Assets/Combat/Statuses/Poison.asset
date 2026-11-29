@@ -18,6 +18,7 @@ MonoBehaviour:
   overrideBarColour: 0
   barColour: {r: 1, g: 1, b: 1, a: 1}
   description: 
-  tickType: 1
+  isDebuff: 1
+  tickType: 0
   stacksLostPerTick: 1
   ignoresBlock: 1

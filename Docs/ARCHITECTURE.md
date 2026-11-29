@@ -10,16 +10,17 @@ For what the game *is*, see [DESIGN.md](DESIGN.md). For coding conventions, see
 |---|---|---|---|
 | `Assets/Scripts/Board/` | `ggo2026` | Grid rules: `Board`, `MatchFinder`, `MatchGroup`, `MatchShape`, `BoardConfigSO`; `Combos/` for combo rules | [Board](Systems/Board.md) |
 | `Assets/Scripts/Board/Events/` | `ggo2026` | `BoardEvent` subclasses the board emits | [Board](Systems/Board.md#board-events) |
-| `Assets/Scripts/Board/View/` | `ggo2026` | `BoardView`, `TileView`, view states, palette and view settings | [Board View](Systems/BoardView.md) |
+| `Assets/Scripts/Board/View/` | `ggo2026` | `BoardView`, `TileView`, `TileImage` (tiles in UI), view states, palette and view settings | [Board View](Systems/BoardView.md) |
 | `Assets/Scripts/Tiles/` | `ggo2026` | `Tile`, `TilePool`, `TileDataSO`, `StartingDeckSO`, `TileColour`; `Effects/` for `TileEffect` and subclasses | [Tiles and Deck](Systems/TilesAndDeck.md) |
 | `Assets/Scripts/Combat/` | `ggo2026` | `Combat`, `Combatant`, actions, events, listeners, statuses, `CombatantView`, `EncounterView` | [Combat](Systems/Combat.md) |
 | `Assets/Scripts/Encounter/` | `ggo2026` | `Encounter` turn flow, `EnemyDataSO`, `EnemyIntent`; `Intents/` for `IntentAction` and subclasses | [Encounter](Systems/Encounter.md) |
+| `Assets/Scripts/Deck/` | `ggo2026` | `Deck` (the run's deck), `PlayerDeck` (owner, UI scene), `DeckScreen` (deck menu) | [Tiles and Deck](Systems/TilesAndDeck.md#run-deck) |
 | `Assets/Scripts/Coins/` | `ggo2026` | `CoinPurse` (rules), `CoinsView` (top bar counter, flying coins) | [Coins](Systems/Coins.md) |
-| `Assets/Scripts/Rewards/` | `ggo2026` | `Reward` and subclasses, `RewardSource` and subclasses, `RewardScreen`, `RewardListItemView` | [Rewards](Systems/Rewards.md) |
+| `Assets/Scripts/Rewards/` | `ggo2026` | `Reward` and subclasses, `RewardSource` and subclasses, `RewardScreen`, `RewardListItemView`, `RewardListSO` (global rewards), `TileRewardPoolSO`, `TileChoiceScreen`, `TileRewardItemView` | [Rewards](Systems/Rewards.md) |
 | `Assets/Scripts/Ambient/` | `ggo2026` | Background life: `Bird`, `BirdSpawner`, `BirdFlock` (charm hooks) | [Ambient Birds](Systems/AmbientBirds.md) |
 | `Assets/Scripts/Editor/` | `ggo2026` | Tile inspector and Tile Editor window (editor-only assembly) | [Tile Editor](Systems/TileEditor.md) |
 | `Assets/Scripts/Utilities/` | `benjohnson` | Game-agnostic infrastructure | [Utilities](Systems/Utilities.md) |
-| `Assets/Art/Shaders/` | â€“ | `GGO2026/Tile Outline` sprite shader | [Board View](Systems/BoardView.md#tile-outline-shader) |
+| `Assets/Art/Shaders/` | â€“ | `GGO2026/Tile Outline` sprite shader, `GGO2026/UI Tile Outline` for tiles in UI (`TileImage`) | [Board View](Systems/BoardView.md#tile-outline-shader) |
 
 `Utilities/` must never reference `ggo2026` code. Game code may use `benjohnson` freely.
 
@@ -86,7 +87,7 @@ Notes:
 | `Assets/Art/Shaders/TileOutline.shader` | Shader | Tile material |
 
 Create new data assets from **Assets â€º Create â€º GGO2026 â€º â€¦** (Board Config, Board View Settings,
-Palette, Tile, Starting Deck).
+Palette, Tile, Starting Deck, Tile Reward Pool).
 
 ## What exists vs. what is planned
 
@@ -109,14 +110,17 @@ Built:
 - Coins: a purse and coin tiles (`GainCoinsEffect`), shown on the top bar counter with coins flying in from
   where they were earned. See [Coins](Systems/Coins.md).
 - Reward screen after a win: reward sources listed on each enemy (coins, tile choice), collected from a list in
-  the UI scene, with Skip/Continue. See [Rewards](Systems/Rewards.md).
+  the UI scene, with Skip/Continue, and a pick-3 screen for tile rewards (a reward tile plus plain tiles of
+  another colour). See [Rewards](Systems/Rewards.md).
+- Run deck that persists across fights, grows with tile rewards and is shown in the top bar's deck menu. See
+  [Tiles and Deck](Systems/TilesAndDeck.md#run-deck).
 - Infrastructure: scene loading, transitions, input, audio managers, save/load.
 
 Not built yet (see [DESIGN.md â€º Open Questions](DESIGN.md#open-questions) before starting any of these):
 
 - Passive tile effects. Combat effects fire on destruction like board effects for now; whether that is the final trigger rule is an open question.
 - Stun and other statuses beyond Poison, enemy tiles, affixes.
-- Charms, and the pick-a-tile screen and charm rewards.
-- Run state (a run's deck currently comes straight from a `StartingDeckSO`, so picked tiles aren't kept), map.
+- Charms and charm rewards.
+- Run state beyond the deck and coins (both live in the UI scene for now; no run reset on defeat), map.
 - Audio is coded but `SFXManager` / `MusicManager` are not placed in any scene.
 - Save data structures (the `SaveLoadSystem` is ready but unused).

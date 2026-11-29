@@ -63,6 +63,9 @@ namespace ggo2026
         /// </summary>
         public CoinPurse Coins { get; set; }
 
+        /// <summary>True once <see cref="Combat"/> has ended (someone died). The board then skips its reshuffle.</summary>
+        public bool IsFightOver => Combat != null && Combat.IsOver;
+
         /// <param name="combos">Which combo tiles special matches make. Null means matches never make combos.</param>
         public Board(int width, int height, TilePool pool, System.Random rng, ComboTable combos = null)
         {
@@ -137,7 +140,8 @@ namespace ggo2026
 
             SwapCount++;
             Resolve(events, a, b);
-            EnsureValidMove(events);
+            // A finished fight takes no more moves (the finale clears the board next), so there is nothing to reshuffle for.
+            if (!IsFightOver) EnsureValidMove(events);
             return events;
         }
 
@@ -160,8 +164,9 @@ namespace ggo2026
         /// Clears matches, drops tiles and refills until the board is stable.
         /// <paramref name="swapA"/> and <paramref name="swapB"/> are the swapped cells (dragged tile first), where
         /// combos from the swap's own matches are placed; null when resolving without a swap.
+        /// With <paramref name="refill"/> off (the victory finale), nothing spawns: no combos and no refill.
         /// </summary>
-        private void Resolve(List<BoardEvent> events, Vector2Int? swapA = null, Vector2Int? swapB = null)
+        private void Resolve(List<BoardEvent> events, Vector2Int? swapA = null, Vector2Int? swapB = null, bool refill = true)
         {
             for (int cascade = 0; cascade < MaxCascades; cascade++)
             {
@@ -196,20 +201,14 @@ namespace ggo2026
 
                 // Only the swap's own matches know the swap direction; cascades and chained effects do not.
                 Vector2Int? swapDirection = cascade == 0 && swapA.HasValue && swapB.HasValue ? swapB.Value - swapA.Value : (Vector2Int?)null;
+                FirePendingEffects(events, swapDirection);
 
-                // Effects can destroy more tiles with effects, which queue their own, so this list may grow while looping.
-                for (int i = 0; i < pendingEffects.Count; i++)
+                // In the finale nothing new comes onto the board (no combos, no refill), but the tiles left still fall
+                // and any matches they make still resolve, until the board is still.
+                if (!refill)
                 {
-                    PendingEffect pending = pendingEffects[i];
-                    TileEffectContext context = new TileEffectContext(this, pending.Tile, pending.Cell,
-                        pending.Cause == null ? swapDirection : null, pending.Cause, pending.SwappedWith, Combat, Coins, rng);
-
-                    // A tile's effects fire in list order, each seeing the board as the previous one left it.
-                    IReadOnlyList<TileEffect> effects = pending.Tile.Effects;
-                    for (int e = 0; e < effects.Count; e++)
-                    {
-                        if (effects[e] != null) FireEffect(effects[e], context, events);
-                    }
+                    ApplyGravity(events);
+                    continue;
                 }
 
                 foreach (ComboCreatedEvent spawn in comboSpawns)
@@ -223,6 +222,85 @@ namespace ggo2026
             }
 
             Debug.LogWarning($"Board: stopped resolving after {MaxCascades} cascades.");
+        }
+
+        /// <summary>
+        /// The victory finale, for once the fight is won: destroys every tile with effects still on the board, one at a
+        /// time in random order (each logged with a <see cref="FinaleTriggerEvent"/> and followed by whatever its effects
+        /// set off), then lets the remaining tiles fall and resolves their cascades. Nothing new spawns. Tiles taken out by
+        /// an earlier tile's effects don't fire twice.
+        /// </summary>
+        public List<BoardEvent> ResolveFinale()
+        {
+            List<BoardEvent> events = new List<BoardEvent>();
+
+            List<Tile> order = new List<Tile>();
+            for (int x = 0; x < Width; x++)
+            {
+                for (int y = 0; y < Height; y++)
+                {
+                    Tile tile = cells[x, y];
+                    if (tile != null && tile.HasEffects) order.Add(tile);
+                }
+            }
+            for (int i = order.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (order[i], order[j]) = (order[j], order[i]);
+            }
+
+            // No gravity between triggers, so a tile not yet destroyed is still where it was found.
+            int index = 0;
+            foreach (Tile tile in order)
+            {
+                if (!TryFindTile(tile, out Vector2Int cell)) continue;
+
+                pendingEffects.Clear();
+                events.Add(new FinaleTriggerEvent(tile, cell, index++));
+                DestroyAt(cell, events, null);
+                FirePendingEffects(events, null);
+            }
+
+            ApplyGravity(events);
+            Resolve(events, refill: false);
+            return events;
+        }
+
+        /// <summary>
+        /// Fires the effects of every tile in <see cref="pendingEffects"/>. Effects can destroy more tiles with effects,
+        /// which queue their own, so the list may grow while looping. <paramref name="swapDirection"/> is passed only to
+        /// tiles destroyed directly (not by another effect).
+        /// </summary>
+        private void FirePendingEffects(List<BoardEvent> events, Vector2Int? swapDirection)
+        {
+            for (int i = 0; i < pendingEffects.Count; i++)
+            {
+                PendingEffect pending = pendingEffects[i];
+                TileEffectContext context = new TileEffectContext(this, pending.Tile, pending.Cell,
+                    pending.Cause == null ? swapDirection : null, pending.Cause, pending.SwappedWith, Combat, Coins, rng);
+
+                // A tile's effects fire in list order, each seeing the board as the previous one left it.
+                IReadOnlyList<TileEffect> effects = pending.Tile.Effects;
+                for (int e = 0; e < effects.Count; e++)
+                {
+                    if (effects[e] != null) FireEffect(effects[e], context, events);
+                }
+            }
+        }
+
+        private bool TryFindTile(Tile tile, out Vector2Int cell)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                for (int y = 0; y < Height; y++)
+                {
+                    if (cells[x, y] != tile) continue;
+                    cell = new Vector2Int(x, y);
+                    return true;
+                }
+            }
+            cell = default;
+            return false;
         }
 
         /// <summary>

@@ -8,7 +8,7 @@ namespace ggo2026
     /// The turn flow of one fight, with no presentation. The enemy telegraphs an intent with a countdown in swaps;
     /// each accepted swap ticks it down, and at 0 the enemy takes its turn:
     /// <code>
-    /// StartTurn(enemy) → intent actions → StartTurn(player) → pick the next intent
+    /// EndTurn(player) → StartTurn(enemy) → intent actions → EndTurn(enemy) → StartTurn(player) → pick the next intent
     /// </code>
     /// Swaps that only tick the countdown are not turns. Like <see cref="Combat"/>, every call resolves instantly
     /// and returns the events it produced, in order.
@@ -68,6 +68,9 @@ namespace ggo2026
         {
             EnemyIntent intent = CurrentIntent;
 
+            events.AddRange(Combat.EndTurn(Player));
+            if (IsOver) return;
+
             events.AddRange(Combat.StartTurn(Enemy));
             if (IsOver) return;
 
@@ -77,6 +80,9 @@ namespace ggo2026
                 if (action != null) Combat.Enqueue(action);
             }
             events.AddRange(Combat.Resolve());
+            if (IsOver) return;
+
+            events.AddRange(Combat.EndTurn(Enemy));
             if (IsOver) return;
 
             events.AddRange(Combat.StartTurn(Player));

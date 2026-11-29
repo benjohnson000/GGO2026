@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Laser
   m_EditorClassIdentifier: ggo2026::ggo2026.ProjectileStyleSO
   prefab: {fileID: 8518397303934392627, guid: 022fa2849cc0d714cafc55238a3613fe, type: 3}
-  duration: 0.1
+  duration: 0.05
   arcHeight: 0
   arcSpread: 0
   easePower: 1

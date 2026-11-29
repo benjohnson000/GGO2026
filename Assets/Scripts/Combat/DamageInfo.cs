@@ -20,6 +20,9 @@ namespace ggo2026
         /// <summary>True if block does not absorb this hit.</summary>
         public bool IgnoresBlock { get; set; }
 
+        /// <summary>The status that dealt this hit (poison, Thorns, Dread), or null. Lets views show where it came from.</summary>
+        public StatusDataSO SourceStatus { get; set; }
+
         public DamageInfo(Combatant source, Combatant target, int amount, DamageKind kind = DamageKind.Attack, TileColour colour = TileColour.None)
         {
             Source = source;

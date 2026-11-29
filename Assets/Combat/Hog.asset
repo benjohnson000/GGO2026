@@ -14,6 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
   displayName: Hog
   maxHealth: 75
+  poses:
+    idle: {fileID: -1213822931, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attack: {fileID: -1650000390, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    hurt: {fileID: 1710558383, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    defeated: {fileID: 824138826, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attackDuration: 0.4
+    hurtDuration: 0.4
   intents:
   - label: Attack
     countdown: 4
@@ -25,6 +32,8 @@ MonoBehaviour:
     weight: 1
     actions:
     - rid: 7267738266728399130
+  rewards:
+  - rid: 7267738425314246733
   references:
     version: 2
     RefIds:
@@ -36,3 +45,9 @@ MonoBehaviour:
       type: {class: BlockIntent, ns: ggo2026, asm: ggo2026}
       data:
         amount: 5
+    - rid: 7267738425314246733
+      type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
+      data:
+        min: 10
+        max: 10
+        icon: {fileID: 0}

@@ -16,5 +16,11 @@ namespace ggo2026
         /// Must return a new <see cref="DamageInfo"/> each call and change nothing.
         /// </summary>
         public virtual DamageInfo CreateTurnStartDamage() => null;
+
+        /// <summary>
+        /// The health at or below which this status will kill its owner (e.g. Dread), or 0. The health bar shows it as a
+        /// band from the empty end. Must change nothing.
+        /// </summary>
+        public virtual int KillThreshold => 0;
     }
 }

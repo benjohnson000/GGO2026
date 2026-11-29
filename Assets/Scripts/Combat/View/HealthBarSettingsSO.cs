@@ -13,6 +13,9 @@ namespace ggo2026
         [Tooltip("Replaces the health fill's own colour while there is block.")]
         [SerializeField] private Color blockedHealthColour = new Color(0.36f, 0.63f, 0.87f);
 
+        [Tooltip("The health number's colour while health is below 0 (overkill on a defeated enemy).")]
+        [SerializeField] private Color overkillTextColour = new Color(1f, 0.35f, 0.3f);
+
         [Header("Underfill")]
         [Min(0f)]
         [Tooltip("Seconds the underfill waits once effects have resolved.")]
@@ -40,6 +43,7 @@ namespace ggo2026
 
         public Color DamageColour => damageColour;
         public Color BlockedHealthColour => blockedHealthColour;
+        public Color OverkillTextColour => overkillTextColour;
         public float HoldDuration => holdDuration;
         public float DrainDuration => drainDuration;
         public float BlockAppearDuration => blockAppearDuration;

@@ -22,6 +22,10 @@ MonoBehaviour:
   popInterval: 0.05
   fallSpeed: 12
   shuffleDuration: 0.6
+  finaleStartDelay: 0.4
+  finaleInterval: 0.2
+  finaleAcceleration: 0.9
+  finaleMinInterval: 0.04
   lineBlastPrefab: {fileID: 6407832963667842126, guid: 9de1d58f1edc30c44982ebc2d2a053c3, type: 3}
   lineBlastSpeed: 20
   lineBlastFadeTime: 0.15

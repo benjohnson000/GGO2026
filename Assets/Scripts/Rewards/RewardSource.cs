@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Animancer;
 
 namespace ggo2026
@@ -14,5 +15,16 @@ namespace ggo2026
     {
         /// <summary>A new reward for one win, or null to give nothing (e.g. nothing to offer).</summary>
         public abstract Reward Create(System.Random rng);
+
+        /// <summary>Rolls each of <paramref name="sources"/> in order into <paramref name="into"/>, leaving out null sources and those that offer nothing.</summary>
+        public static void CreateAll(IReadOnlyList<RewardSource> sources, System.Random rng, List<Reward> into)
+        {
+            if (sources == null) return;
+            foreach (RewardSource source in sources)
+            {
+                Reward reward = source?.Create(rng);
+                if (reward != null) into.Add(reward);
+            }
+        }
     }
 }

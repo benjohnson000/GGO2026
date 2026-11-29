@@ -66,11 +66,15 @@ Drags off the edge of the board are ignored.
 | `ComboCreatedEvent` run | New combo tiles are created at their cell and grow in from zero | `PopDuration`, smoothstep |
 | `TileMovedEvent` + `TileSpawnedEvent` run | Falling and new tiles drop together; spawns are created at `SpawnCell` | `distance / FallSpeed`, ease-in |
 | `BoardShuffledEvent` | Moved tiles slide to their new cells | `ShuffleDuration`, smoothstep |
+| `FinaleTriggerEvent` | A pause before each finale tile after the first; the tile then pops like any other | `finaleInterval`, times `finaleAcceleration` each tile, down to `finaleMinInterval` |
 
 So each cascade step reads as "pop, (combos appear,) then drop". After the last event, playback waits
 until `EncounterView.IsPlaying` is false (every projectile has landed), then plays the enemy-turn
-events, calls `EncounterView.Settle()` (the whole chain is over, so the health bars' underfills can
-drain) and returns to Idle without waiting for the drain. `BoardView` keeps a `Dictionary<Tile, TileView>` to find
+events. If the fight is now won, it plays the **victory finale** once: waits `finaleStartDelay`, plays
+`Board.ResolveFinale()` (every tile with effects fires one at a time in random order, then the board falls and
+cascades without refilling; see [Board › Victory finale](Board.md#victory-finale)) and waits for its hits to
+land. Then it calls `EncounterView.Settle()` (the whole chain is over, so the health bars' underfills can
+drain and, after a win, the reward screen opens) and returns to Idle without waiting for the drain. `BoardView` keeps a `Dictionary<Tile, TileView>` to find
 the view for each event; views are added on spawn and removed once their pop has fully shrunk.
 
 The board logs a batch's effects **after** all of that batch's destroys (a colour bomb is "destroy ×n, then
@@ -192,6 +196,14 @@ start. Missing fallback sprite → error per tile that needs it.
   outline is drawn and patterns are not masked.
 - The Tile inspector preview reproduces the outline and mask on the CPU (see [Tile Editor](TileEditor.md)).
 
+### UI Tile Outline shader
+
+`Assets/Art/Shaders/UITileOutline.shader` (`GGO2026/UI Tile Outline`) is the same outline for UI Images, used
+by `TileImage` (see [Rewards](Rewards.md)). It has no shape mask (UI tiles clip the pattern with a UI `Mask`
+instead) and supports UI stencil masking and `RectMask2D` clipping. `TileImage` makes one material per palette
+at runtime and sets `_OutlineColor` and `_OutlineThickness` from it. The outline is a separate Image behind the
+shape, so the shape can stay the pattern's mask without the pattern spilling into the outline.
+
 ## BoardViewSettingsSO
 
 `Assets/Board View Settings.asset`. **Create › GGO2026 › Board View Settings**.
@@ -208,6 +220,10 @@ start. Missing fallback sprite → error per tile that needs it.
 | | `popInterval` | 0.05 s | Gap between successive pops; effects add no gap of their own. 0 = all at once |
 | | `fallSpeed` | 12 cells/s | |
 | | `shuffleDuration` | 0.4 s | |
+| Victory Finale | `finaleStartDelay` | 0.4 s | Pause after the winning swap before the first finale tile fires |
+| | `finaleInterval` | 0.2 s | Gap between finale tiles (each tile's chain finishes first) |
+| | `finaleAcceleration` | 0.9 | Each gap is this fraction of the last, so the finale speeds up. 1 = steady |
+| | `finaleMinInterval` | 0.04 s | Shortest gap |
 | Audio | `popSound` | – | `SoundProfileSO` played per popping tile through `SFXManager`. Silent when unassigned, with no clips, or with no `SFXManager` loaded |
 | | `popPitchStep` | 0.04 | Pitch added per successive pop after a swap, across all its cascades. 0 = flat |
 | | `popPitchMax` | 1.6 | Cap on the rising pitch |

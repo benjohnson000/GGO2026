@@ -2,6 +2,7 @@ using benjohnson;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
+using UnityEngine.UI;
 
 namespace ggo2026
 {
@@ -26,6 +27,9 @@ namespace ggo2026
         [Tooltip("Optional. Where projectiles from tiles land, e.g. the portrait. Defaults to this object's pivot.")]
         [SerializeField] private Transform hitPoint;
 
+        [Tooltip("Optional. Shows the combatant's poses (set on its CombatantDataSO). Defaults to an Image on the hit point, i.e. the portrait.")]
+        [SerializeField] private Image portrait;
+
         [Header("Hit Sounds")]
         [Tooltip("Optional. Played when a hit costs this combatant health, as the hit is shown.")]
         [FormerlySerializedAs("damageSound")]
@@ -47,6 +51,9 @@ namespace ggo2026
         private string intent;
         private int countdown;
         private DamagePreview preview;
+        private CombatantPoses poses;
+        private CombatantPose pose;
+        private float poseTimeLeft;
 
         public Combatant Combatant { get; private set; }
 
@@ -56,10 +63,13 @@ namespace ggo2026
 
         /// <summary>Shows <paramref name="combatant"/> as it is right now.</summary>
         /// <param name="damagePreview">Its current <see cref="Combat.PreviewDamage"/>, for the health bar.</param>
-        public void Bind(Combatant combatant, DamagePreview damagePreview)
+        /// <param name="combatantPoses">Its portrait sprites, from its <see cref="CombatantDataSO"/>. Null leaves the portrait as it is.</param>
+        public void Bind(Combatant combatant, DamagePreview damagePreview, CombatantPoses combatantPoses = null)
         {
             Combatant = combatant;
             preview = damagePreview;
+            poses = combatantPoses;
+            if (portrait == null && hitPoint != null) portrait = hitPoint.GetComponent<Image>();
             health = combatant.Health;
             maxHealth = combatant.MaxHealth;
             block = combatant.Block;
@@ -76,7 +86,41 @@ namespace ggo2026
 
             if (healthBar != null) healthBar.ResetBar(health, maxHealth);
 
+            SetPose(dead ? CombatantPose.Defeated : CombatantPose.Idle, 0f);
             Refresh();
+        }
+
+        /// <summary>
+        /// Shows the attack pose for a hit this combatant deals. <see cref="EncounterView"/> calls it as a tile's
+        /// projectile launches, or as the hit is shown when nothing flies.
+        /// </summary>
+        public void ShowAttack()
+        {
+            if (poses != null) SetPose(CombatantPose.Attack, poses.AttackDuration);
+        }
+
+        private void Update()
+        {
+            if (poseTimeLeft <= 0f) return;
+
+            poseTimeLeft -= Time.deltaTime;
+            if (poseTimeLeft <= 0f) SetPose(CombatantPose.Idle, 0f);
+        }
+
+        /// <summary>
+        /// Puts <paramref name="newPose"/> on the portrait, held for <paramref name="duration"/> seconds before idle
+        /// (0 = until changed). Defeated is final and nothing replaces it.
+        /// </summary>
+        private void SetPose(CombatantPose newPose, float duration)
+        {
+            if (dead && newPose != CombatantPose.Defeated) return;
+
+            pose = newPose;
+            poseTimeLeft = duration;
+
+            if (poses == null || portrait == null) return;
+            Sprite sprite = poses.Get(newPose);
+            if (sprite != null) portrait.sprite = sprite;
         }
 
         /// <summary>Updates the display from one event. An event about the other combatant can only change this one's damage preview.</summary>
@@ -114,6 +158,7 @@ namespace ggo2026
                 case CombatantDiedEvent _:
                     dead = true;
                     intent = null;
+                    SetPose(CombatantPose.Defeated, 0f);
                     break;
                 case IntentChangedEvent intentChanged:
                     intent = intentChanged.Intent?.Describe();
@@ -159,6 +204,7 @@ namespace ggo2026
             {
                 PlaySound(damageUnblockedSound);
                 Flash();
+                if (poses != null) SetPose(CombatantPose.Hurt, poses.HurtDuration);
             }
         }
 

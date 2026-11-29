@@ -3740,8 +3740,10 @@ MonoBehaviour:
   playerView: {fileID: 1596098937}
   enemyView: {fileID: 875931813}
   victoryRoot: {fileID: 0}
+  rewardDelay: 0.75
+  globalRewards: {fileID: 11400000, guid: 834d8945d6301ed4585bb236176777bf, type: 2}
   defeatRoot: {fileID: 0}
-  defaultProjectile: {fileID: 0}
+  defaultProjectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}
   debugAmount: 5
   debugStatus: {fileID: 11400000, guid: 9af358971d8aba34c9bfd33072d2ddae, type: 2}
 --- !u!4 &665241734

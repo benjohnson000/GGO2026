@@ -26,7 +26,7 @@ namespace ggo2026
 
         [SerializeField] private BoardConfigSO config;
 
-        [Tooltip("Tiles in the pool at the start. Optional: with no deck every tile is a random-colour filler.")]
+        [Tooltip("Fallback deck, used only when there is no PlayerDeck (UI scene not loaded), e.g. when testing the Game scene alone. With neither, every tile is a filler.")]
         [SerializeField] private StartingDeckSO startingDeck;
 
         [SerializeField] private BoardViewSettingsSO settings;
@@ -58,6 +58,10 @@ namespace ggo2026
 
         // Pops played so far in the current playback (one swap and all its cascades), for the rising pop pitch.
         private int popChainCount;
+
+        // The victory finale plays once, after the swap that won; its gap between tiles shrinks as it goes.
+        private bool finalePlayed;
+        private float finaleGap;
 
         /// <summary>The board rules, or null before Start.</summary>
         public Board Board { get; private set; }
@@ -94,13 +98,25 @@ namespace ggo2026
             System.Random rng = new System.Random();
             TilePool pool = new TilePool(config.FillerTiles, rng);
             if (!pool.HasFillerTiles) Debug.LogWarning($"{name}: {config.name} has no valid filler tiles, so fillers use plain tiles of a random colour.", config);
-            if (startingDeck != null) startingDeck.AddTo(pool);
+            BuildDeck().AddTo(pool);
 
             Board = new Board(config.Width, config.Height, pool, rng, new ComboTable(config.ComboRules));
             // EncounterView builds its Combat in Awake, so it is ready here.
             if (encounter != null) Board.Combat = encounter.Combat;
             TryConnectCoins();
             Play(Board.Fill());
+        }
+
+        /// <summary>The run's deck from <see cref="PlayerDeck"/>, or a one-off copy of <see cref="startingDeck"/> when there is none.</summary>
+        private Deck BuildDeck()
+        {
+            PlayerDeck playerDeck = PlayerDeck.instance;
+            if (playerDeck != null && playerDeck.Deck != null) return playerDeck.Deck;
+
+            Debug.LogWarning($"{name}: no PlayerDeck found (is the UI scene loaded?), so this fight uses the board's own Starting Deck and won't keep picked tiles.", this);
+            Deck fallback = new Deck();
+            if (startingDeck != null) startingDeck.AddTo(fallback);
+            return fallback;
         }
 
         private void OnDisable()
@@ -136,14 +152,53 @@ namespace ggo2026
         }
 
         /// <summary>
-        /// Animates events in order. Consecutive destroy events pop one after another in rapid succession, and consecutive fall and spawn
-        /// events drop together, so each cascade step reads as one beat.
+        /// Plays one swap's events with all its cascades, then the enemy's turn. If that won the fight, plays the victory
+        /// finale (<see cref="Board.ResolveFinale"/>). Finally settles the encounter, which opens the rewards after a win.
         /// </summary>
         internal IEnumerator PlayEvents(List<BoardEvent> events)
         {
             // Each playback is one swap with all its cascades, so the pop pitch keeps rising until it ends.
             popChainCount = 0;
 
+            yield return PlayBoardEvents(events);
+
+            // Let every hit land before the enemy acts and before input returns.
+            while (encounter != null && encounter.IsPlaying) yield return null;
+
+            if (pendingTurnEvents != null)
+            {
+                List<CombatEvent> turnEvents = pendingTurnEvents;
+                pendingTurnEvents = null;
+                if (encounter != null) encounter.Play(turnEvents);
+            }
+
+            // Checked after the turn events, since the enemy can also die on its own turn (e.g. to poison).
+            if (ShouldPlayFinale())
+            {
+                finalePlayed = true;
+                if (settings.FinaleStartDelay > 0f) yield return new WaitForSeconds(settings.FinaleStartDelay);
+
+                finaleGap = settings.FinaleInterval;
+                yield return PlayBoardEvents(Board.ResolveFinale());
+                while (encounter.IsPlaying) yield return null;
+            }
+
+            // Only here is the whole chain over: the encounter's queue also empties between cascades.
+            // After a win this is also what opens the reward screen.
+            if (encounter != null) encounter.Settle();
+        }
+
+        private bool ShouldPlayFinale()
+        {
+            return !finalePlayed && Board != null && encounter != null && encounter.Encounter != null && encounter.Encounter.PlayerWon;
+        }
+
+        /// <summary>
+        /// Animates board events in order. Consecutive destroy events pop one after another in rapid succession, and
+        /// consecutive fall and spawn events drop together, so each cascade step reads as one beat.
+        /// </summary>
+        private IEnumerator PlayBoardEvents(List<BoardEvent> events)
+        {
             int i = 0;
             while (i < events.Count)
             {
@@ -157,6 +212,16 @@ namespace ggo2026
                 else if (boardEvent is BoardShuffledEvent shuffle)
                 {
                     yield return AnimateShuffle(shuffle);
+                    i++;
+                }
+                else if (boardEvent is FinaleTriggerEvent trigger)
+                {
+                    // A beat between finale tiles, shrinking each time so the finale speeds up.
+                    if (trigger.Index > 0 && finaleGap > 0f)
+                    {
+                        yield return new WaitForSeconds(finaleGap);
+                        finaleGap = Mathf.Max(settings.FinaleMinInterval, finaleGap * settings.FinaleAcceleration);
+                    }
                     i++;
                 }
                 else if (IsPopEvent(boardEvent))
@@ -185,19 +250,6 @@ namespace ggo2026
                     i++;
                 }
             }
-
-            // Let every hit land before the enemy acts and before input returns.
-            while (encounter != null && encounter.IsPlaying) yield return null;
-
-            if (pendingTurnEvents != null)
-            {
-                List<CombatEvent> turnEvents = pendingTurnEvents;
-                pendingTurnEvents = null;
-                if (encounter != null) encounter.Play(turnEvents);
-            }
-
-            // Only here is the whole chain over: the encounter's queue also empties between cascades.
-            if (encounter != null) encounter.Settle();
         }
 
         private static bool IsPopEvent(BoardEvent boardEvent)
@@ -673,7 +725,9 @@ namespace ggo2026
 
         private bool CanAcceptInput()
         {
-            return Board != null && HasState && currentStateKey == EBoardState.Idle && (encounter == null || !encounter.IsOver);
+            // A menu open over the board (e.g. the deck) takes the pointer, so no swaps happen behind it.
+            return Board != null && HasState && currentStateKey == EBoardState.Idle && (encounter == null || !encounter.IsOver)
+                && !MenuPanel.IsInputBlocked;
         }
 
         private void OnPointerPressed(Vector2 screenPosition)

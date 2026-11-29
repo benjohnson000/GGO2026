@@ -4,23 +4,23 @@ using UnityEngine;
 namespace ggo2026
 {
     /// <summary>
-    /// Opens the tile choice screen with a few tiles; collected once the player picks one. Picking does not add the
-    /// tile to the deck yet, because there is no run deck (each fight builds its pool from a StartingDeckSO).
+    /// Opens the tile choice screen with a few tile bundles; collected once the player picks one, which adds the
+    /// offer's tiles and plain tiles to the run's deck.
     /// </summary>
     public class TileChoiceReward : Reward
     {
-        private readonly List<TileDataSO> options;
+        private readonly List<TileRewardOffer> options;
 
-        public IReadOnlyList<TileDataSO> Options => options;
+        public IReadOnlyList<TileRewardOffer> Options => options;
 
-        /// <summary>The tile the player chose, or null until then.</summary>
-        public TileDataSO PickedTile { get; private set; }
+        /// <summary>The offer the player chose, or null until then.</summary>
+        public TileRewardOffer PickedOffer { get; private set; }
 
         public override string Title => "Choose a Tile";
 
-        public TileChoiceReward(List<TileDataSO> options, Sprite icon) : base(icon)
+        public TileChoiceReward(List<TileRewardOffer> options, Sprite icon) : base(icon)
         {
-            this.options = options ?? new List<TileDataSO>();
+            this.options = options ?? new List<TileRewardOffer>();
         }
 
         protected override void OnClaim(RewardClaimContext context)
@@ -30,11 +30,26 @@ namespace ggo2026
                 Debug.LogWarning("TileChoiceReward: no tile choice screen is assigned on the RewardScreen, so this reward can't be collected yet.");
                 return;
             }
-
-            context.TileChoice.Show(options, picked =>
+            if (context.Deck == null)
             {
-                if (picked == null) return;
-                PickedTile = picked;
+                Debug.LogWarning("TileChoiceReward: no PlayerDeck found, so there is no deck to add tiles to and this reward can't be collected.");
+                return;
+            }
+
+            Deck deck = context.Deck;
+            DeckScreen deckView = context.DeckView;
+            context.TileChoice.Show(options, pick =>
+            {
+                if (pick == null || pick.Offer == null) return;
+                TileRewardOffer offer = pick.Offer;
+                PickedOffer = offer;
+
+                // Added at once; the deck counter catches up as each tile flies in from the card.
+                if (deck.Add(offer.Tile, offer.Count) && deckView != null) deckView.ShowAdded(offer.Tile, offer.Count, pick.TileOrigin);
+                if (offer.HasPlainTiles && deck.Add(offer.PlainTile, offer.PlainCount) && deckView != null)
+                {
+                    deckView.ShowAdded(offer.PlainTile, offer.PlainCount, pick.PlainOrigin);
+                }
                 MarkClaimed();
             });
         }

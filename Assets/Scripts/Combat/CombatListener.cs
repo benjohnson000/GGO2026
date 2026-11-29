@@ -26,8 +26,30 @@ namespace ggo2026
         /// <summary>The owner is about to take <paramref name="damage"/>, before block. Change its amount or flags.</summary>
         public virtual void ModifyIncomingDamage(Combat combat, DamageInfo damage) { }
 
+        /// <summary>
+        /// Multiplies damage the owner deals (e.g. Weak). Runs after every additive modifier on both sides; all
+        /// multipliers are multiplied together and the result is rounded down once.
+        /// </summary>
+        public virtual float GetOutgoingDamageMultiplier(Combat combat, DamageInfo damage) => 1f;
+
+        /// <summary>Multiplies damage the owner takes (e.g. Vulnerable). Same rules as <see cref="GetOutgoingDamageMultiplier"/>.</summary>
+        public virtual float GetIncomingDamageMultiplier(Combat combat, DamageInfo damage) => 1f;
+
         /// <summary>The owner is gaining <paramref name="amount"/> block. Returns the amount to gain.</summary>
         public virtual int ModifyBlockGained(Combat combat, int amount) => amount;
+
+        /// <summary>
+        /// Multiplies block the owner gains (e.g. Frail), after every <see cref="ModifyBlockGained"/>. Multipliers are
+        /// multiplied together and the result is rounded down once.
+        /// </summary>
+        public virtual float GetBlockGainedMultiplier(Combat combat, int amount) => 1f;
+
+        /// <summary>
+        /// <paramref name="stacks"/> (more than 0) of <paramref name="status"/> are about to be applied to the owner.
+        /// Return true to cancel them (e.g. Artifact). If this listener is a status, it loses one stack straight away.
+        /// Runs only for real applications, never for previews.
+        /// </summary>
+        public virtual bool NegatesStatus(Combat combat, StatusDataSO status, int stacks) => false;
 
         /// <summary>The owner's turn is starting and they will lose <paramref name="amount"/> block (all of it by default). Returns the amount to lose.</summary>
         public virtual int ModifyBlockLost(Combat combat, int amount) => amount;
@@ -42,6 +64,12 @@ namespace ggo2026
 
         /// <summary>A turn started, after that combatant's block was removed.</summary>
         public virtual void OnTurnStarted(Combat combat, Combatant combatant) { }
+
+        /// <summary>
+        /// A turn ended. The player's ends when the enemy's intent fires, just before the enemy's turn starts; the
+        /// enemy's ends after its intent's actions, just before the player's turn starts.
+        /// </summary>
+        public virtual void OnTurnEnded(Combat combat, Combatant combatant) { }
 
         /// <summary>An accepted swap has fully resolved. Runs before the enemy countdown ticks, so before any turn it causes.</summary>
         public virtual void OnSwapEnded(Combat combat) { }
