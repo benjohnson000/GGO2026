@@ -18,12 +18,37 @@ namespace ggo2026
         public bool IsDead { get; internal set; }
 
         /// <summary>
-        /// Swaps until this combatant's intent fires. Only enemies use it; the player acts every swap.
+        /// On the enemy: swaps left in the player's turn, i.e. until the enemy's intent fires. Set to the player's
+        /// <see cref="Combat.GetSwapsPerTurn"/> at the start of each player turn and ticked down by each swap.
         /// Changed only through <see cref="SetCountdownAction"/> and <see cref="ChangeCountdownAction"/>.
         /// </summary>
         public int IntentCountdown { get; internal set; }
 
-        /// <summary>Active statuses in the order they were first applied. Every entry has at least 1 stack.</summary>
+        /// <summary>
+        /// Player only: swaps in each of their turns before the enemy acts, before charms and statuses change it
+        /// (<see cref="Combat.GetSwapsPerTurn"/> has the final number). From <see cref="CombatantDataSO"/>.
+        /// </summary>
+        public int SwapsPerTurn { get; internal set; } = 4;
+
+        /// <summary>Statuses applied when the fight begins (<see cref="Encounter.Begin"/>), from <see cref="CombatantDataSO"/>.</summary>
+        public IReadOnlyList<StatusStacks> StartingStatuses { get; internal set; } = Array.Empty<StatusStacks>();
+
+        /// <summary>
+        /// Enemy only: the intent it is telegraphing, or null. Changed only through <see cref="SetIntentAction"/>
+        /// (and <see cref="InterruptIntentAction"/>), which log an <see cref="IntentChangedEvent"/>.
+        /// </summary>
+        public EnemyIntent Intent { get; internal set; }
+
+        /// <summary>
+        /// Enemy only: decides its next intent, and what an interrupt switches to (<see cref="InterruptStatusSO"/>).
+        /// Set by <see cref="Encounter"/>; null on the player.
+        /// </summary>
+        public IntentSchedule IntentSchedule { get; internal set; }
+
+        /// <summary>
+        /// Active statuses in the order they were first applied. Every entry has at least 1 stack, except those that
+        /// <see cref="StatusEffect.StaysAtZeroStacks"/>.
+        /// </summary>
         public IReadOnlyList<StatusEffect> Statuses => statuses;
 
         /// <param name="health">Starting health, for health carried over from an earlier fight. Negative means full health.</param>

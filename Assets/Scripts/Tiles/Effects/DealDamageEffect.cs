@@ -14,5 +14,13 @@ namespace ggo2026
         {
             return new DealDamageAction(context.Owner, context.Opponent, amount, context.Tile.Colour);
         }
+
+        public override void Describe(EffectDescriber describer)
+        {
+            int live = describer.Combat != null
+                ? describer.Combat.PreviewDamageDealt(describer.Owner, describer.Opponent, amount, DamageKind.Attack, describer.Colour)
+                : amount;
+            describer.AddLine($"Deal {describer.Number(amount, live)} damage.");
+        }
     }
 }

@@ -17,6 +17,11 @@ namespace ggo2026
     {
         public override bool ActivatesOnSwap => true;
 
+        public override void Describe(EffectDescriber describer)
+        {
+            describer.AddLine("Swap with a tile to destroy every tile of its colour.");
+        }
+
         public override TileEffectActivatedEvent Activate(TileEffectContext context)
         {
             Board board = context.Board;

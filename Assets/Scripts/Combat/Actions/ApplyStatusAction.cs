@@ -9,13 +9,17 @@ namespace ggo2026
         public StatusDataSO Status { get; }
         public int Stacks { get; }
 
-        public ApplyStatusAction(Combatant target, StatusDataSO status, int stacks)
+        /// <summary>True when the change only follows from something else (see <see cref="StatusChangedEvent.IsReaction"/>).</summary>
+        public bool IsReaction { get; }
+
+        public ApplyStatusAction(Combatant target, StatusDataSO status, int stacks, bool isReaction = false)
         {
             Target = target;
             Status = status;
             Stacks = stacks;
+            IsReaction = isReaction;
         }
 
-        internal override void Execute(Combat combat) => combat.ResolveStatus(Target, Status, Stacks);
+        internal override void Execute(Combat combat) => combat.ResolveStatus(Target, Status, Stacks, IsReaction);
     }
 }

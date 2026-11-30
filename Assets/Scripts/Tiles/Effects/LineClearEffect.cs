@@ -18,6 +18,11 @@ namespace ggo2026
         // Draws its own blast (LineBlast) and queues no combat actions.
         public override bool UsesProjectile => false;
 
+        public override void Describe(EffectDescriber describer)
+        {
+            describer.AddLine("Destroy its whole row or column.");
+        }
+
         public override TileEffectActivatedEvent Activate(TileEffectContext context)
         {
             Board board = context.Board;

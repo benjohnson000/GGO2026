@@ -23,7 +23,7 @@ The `Board` object in `Game.unity` has a `BoardView` with:
 | `config` | yes | `Assets/Board Config.asset` |
 | `settings` | yes | `Assets/Board View Settings.asset` |
 | `startingDeck` | no | A `StartingDeckSO`. Without one every tile is a filler. |
-| `encounter` | no | The scene's `EncounterView`. Its `Combat` is given to `Board.Combat` in `Start`, so combat tile effects (damage, block…) work. After each accepted swap the board view calls `encounter.AdvanceSwap()` and plays the returned enemy-turn events once the swap's animations finish. Input stops when the fight is over. Without it, none of this happens. |
+| `encounter` | no | The scene's `EncounterView`. Its `Combat` is given to `Board.Combat` in `Start`, so combat tile effects (damage, block…) work. After each accepted swap the board view calls `encounter.AdvanceSwap()` and plays the returned enemy-turn events once the swap's animations finish. `EndTurn()` (from `TurnView`'s End Turn button) ends the player's turn early the same way, without a swap; `CanEndTurn` says whether it would act now. Input stops when the fight is over. Without it, none of this happens. |
 
 It also needs an `InputManager` in a loaded scene (`GameUtilities`) and a `Camera.main` (`Camera` scene).
 The board is centred on the `BoardView` transform; one cell = `CellSize` world units in its local space.
@@ -54,6 +54,15 @@ Drag-to-swap, as settled in the design:
 3. `PointerReleased` → cancel.
 
 Drags off the edge of the board are ignored.
+
+### Tile tooltips
+
+While no drag is in progress, `PointerMoved` also finds the tile under the pointer and asks the
+[`TooltipController`](Tooltips.md) to show a `TileTooltipSource` for it, with live numbers from `Board.Combat`,
+beside the cell's world bounds. Only while the board is idle and no `MenuPanel` blocks input. The tooltip is
+cleared on press (it shows again on release), when playback starts (tiles are about to move) and on disable.
+`BoardIdleState.Enter` calls `UpdateHover`, so a pointer resting on a tile through an animation gets its tooltip
+once the board settles.
 
 ## Event playback
 

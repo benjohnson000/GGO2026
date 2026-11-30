@@ -52,9 +52,18 @@ namespace ggo2026
         /// <summary>Shows a status's stacks; 0 removes it.</summary>
         public void SetStatus(StatusDataSO status, int stacks, bool animate)
         {
+            SetStatus(status, stacks, animate, stacks <= 0);
+        }
+
+        /// <summary>
+        /// Shows a status's stacks, or removes it when <paramref name="remove"/> is set. A status that stays at 0 stacks
+        /// (<see cref="StatusEffect.StaysAtZeroStacks"/>) keeps its icon, showing "0".
+        /// </summary>
+        public void SetStatus(StatusDataSO status, int stacks, bool animate, bool remove)
+        {
             bool shown = statusIcons.TryGetValue(status, out StatusIconView icon);
 
-            if (stacks <= 0)
+            if (remove)
             {
                 if (!shown) return;
                 statusIcons.Remove(status);

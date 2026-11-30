@@ -160,6 +160,7 @@ namespace ggo2026
                 if (block < 0) block = combatant.Block - GetBlockLost(combatant, previewBuffer);
                 ModifyDamage(damage, previewBuffer);
                 SplitDamage(damage, block, health, out int blocked, out int healthLost);
+                healthLost = ModifyHealthLost(damage, healthLost, previewBuffer);
                 block -= blocked;
                 health -= healthLost;
                 if (healthLost <= 0) continue;
@@ -169,6 +170,42 @@ namespace ggo2026
             }
             if (hits == null && killThreshold <= 0) return DamagePreview.None;
             return new DamagePreview((IReadOnlyList<PreviewedDamage>)hits ?? Array.Empty<PreviewedDamage>(), killThreshold, killStatus);
+        }
+
+        /// <summary>
+        /// The damage a hit of <paramref name="amount"/> would deal before block, after every modifier on both sides
+        /// (Strength, Weak, Vulnerable, charms). Changes nothing. For tooltips that show live numbers.
+        /// </summary>
+        public int PreviewDamageDealt(Combatant source, Combatant target, int amount, DamageKind kind = DamageKind.Attack, TileColour colour = TileColour.None)
+        {
+            if (!IsInFight(target)) return amount;
+
+            DamageInfo damage = new DamageInfo(source, target, amount, kind, colour);
+            ModifyDamage(damage, previewBuffer);
+            return damage.Amount;
+        }
+
+        /// <summary>
+        /// The block <paramref name="target"/> would gain from <paramref name="amount"/>, after its modifiers
+        /// (Dexterity, Frail). Changes nothing. For tooltips that show live numbers.
+        /// </summary>
+        public int PreviewBlockGained(Combatant target, int amount)
+        {
+            if (!IsInFight(target)) return amount;
+            return Mathf.Max(0, ModifyBlockGained(target, amount, previewBuffer));
+        }
+
+        /// <summary>
+        /// Swaps in each of <paramref name="combatant"/>'s turns (the player's): its <see cref="Combatant.SwapsPerTurn"/>
+        /// after its listeners' <see cref="CombatListener.ModifySwapsPerTurn"/> (charms), at least 1. Changes nothing.
+        /// </summary>
+        public int GetSwapsPerTurn(Combatant combatant)
+        {
+            if (!IsInFight(combatant)) return Mathf.Max(1, combatant.SwapsPerTurn);
+
+            int swaps = combatant.SwapsPerTurn;
+            foreach (CombatListener listener in GetListenersOwnedBy(combatant, previewBuffer)) swaps = listener.ModifySwapsPerTurn(this, swaps);
+            return Mathf.Max(1, swaps);
         }
 
         internal void ResolveDamage(DamageInfo damage)
@@ -183,6 +220,7 @@ namespace ggo2026
 
             ModifyDamage(damage, buffer);
             SplitDamage(damage, target.Block, overkill ? int.MaxValue : target.Health, out int blocked, out int healthLost);
+            healthLost = ModifyHealthLost(damage, healthLost, buffer);
             target.Block -= blocked;
             target.Health -= healthLost;
 
@@ -200,15 +238,21 @@ namespace ggo2026
         {
             if (!IsInFight(target) || target.IsDead) return;
 
-            List<CombatListener> owned = GetListenersOwnedBy(target);
+            amount = ModifyBlockGained(target, amount, buffer);
+            if (amount <= 0) return;
+
+            ChangeBlock(target, target.Block + amount);
+        }
+
+        /// <summary>Additive block modifiers (Dexterity), then multipliers (Frail), rounded down once.</summary>
+        private int ModifyBlockGained(Combatant target, int amount, List<CombatListener> into)
+        {
+            List<CombatListener> owned = GetListenersOwnedBy(target, into);
             foreach (CombatListener listener in owned) amount = listener.ModifyBlockGained(this, amount);
 
             float multiplier = 1f;
             foreach (CombatListener listener in owned) multiplier *= listener.GetBlockGainedMultiplier(this, amount);
-            amount = ApplyMultiplier(amount, multiplier);
-            if (amount <= 0) return;
-
-            ChangeBlock(target, target.Block + amount);
+            return ApplyMultiplier(amount, multiplier);
         }
 
         internal void ResolveHeal(Combatant target, int amount)
@@ -224,7 +268,8 @@ namespace ggo2026
             foreach (CombatListener listener in GetListeners(target)) listener.OnHealed(this, healedEvent);
         }
 
-        internal void ResolveStatus(Combatant target, StatusDataSO data, int stacks)
+        /// <param name="reaction">Marks the event as a reaction (<see cref="StatusChangedEvent.IsReaction"/>), shown without a projectile of its own.</param>
+        internal void ResolveStatus(Combatant target, StatusDataSO data, int stacks, bool reaction = false)
         {
             if (!IsInFight(target) || data == null || stacks == 0) return;
             // Like overkill hits, statuses still land on a dead enemy for show (e.g. during the victory finale).
@@ -236,7 +281,8 @@ namespace ggo2026
             int newStacks = Mathf.Max(0, oldStacks + stacks);
             if (newStacks == oldStacks) return;
 
-            if (status == null)
+            bool applied = status == null;
+            if (applied)
             {
                 status = data.CreateEffect();
                 if (status == null)
@@ -250,9 +296,10 @@ namespace ggo2026
             }
 
             status.Stacks = newStacks;
-            if (newStacks == 0) target.RemoveStatus(status);
+            bool removed = newStacks == 0 && !status.StaysAtZeroStacks;
+            if (removed) target.RemoveStatus(status);
 
-            StatusChangedEvent statusEvent = new StatusChangedEvent(target, data, oldStacks, newStacks);
+            StatusChangedEvent statusEvent = new StatusChangedEvent(target, data, oldStacks, newStacks, reaction, applied, removed);
             Log(statusEvent);
 
             // No triggers on a dead enemy, as with its hits.
@@ -302,6 +349,31 @@ namespace ggo2026
             foreach (CombatListener listener in GetListeners(target)) listener.OnCountdownChanged(this, countdownEvent);
         }
 
+        /// <summary>Sets an enemy's intent and logs it, even when it is the same intent again.</summary>
+        internal void ResolveIntent(Combatant target, EnemyIntent intent, bool interrupted)
+        {
+            if (!IsInFight(target) || target.IsDead) return;
+
+            EnemyIntent oldIntent = target.Intent;
+            target.Intent = intent;
+            IntentChangedEvent intentEvent = new IntentChangedEvent(target, oldIntent, intent, interrupted);
+            Log(intentEvent);
+            foreach (CombatListener listener in GetListeners(target)) listener.OnIntentChanged(this, intentEvent);
+        }
+
+        /// <summary>
+        /// Starts <paramref name="target"/>'s interrupt sequence (<see cref="IntentSchedule.Interrupt"/>) and switches to
+        /// its first intent, if it still shows <paramref name="interruptedIntent"/> (so two interrupts queued together act
+        /// once) and has interrupt intents.
+        /// </summary>
+        internal void ResolveInterrupt(Combatant target, EnemyIntent interruptedIntent)
+        {
+            if (!IsInFight(target) || target.IsDead || target.Intent != interruptedIntent || target.IntentSchedule == null) return;
+
+            EnemyIntent next = target.IntentSchedule.Interrupt();
+            if (next != null) ResolveIntent(target, next, true);
+        }
+
         /// <summary>
         /// Additive modifiers first (Strength, charms), then multipliers (Weak, Vulnerable), rounded down once at the
         /// end, as in Slay the Spire.
@@ -348,6 +420,20 @@ namespace ggo2026
 
             if (negator is StatusEffect negatingStatus) ResolveStatus(target, negatingStatus.Data, -1);
             return true;
+        }
+
+        /// <summary>
+        /// The target's <see cref="CombatListener.ModifyHealthLost"/> caps, in trigger order. Kept between 0 and the
+        /// health the hit would have cost, so a listener can only lower it.
+        /// </summary>
+        private int ModifyHealthLost(DamageInfo damage, int healthLost, List<CombatListener> into)
+        {
+            // Hits on a dead enemy are for show (overkill, the victory finale), so nothing caps them.
+            if (healthLost <= 0 || damage.Target.IsDead) return healthLost;
+
+            int result = healthLost;
+            foreach (CombatListener listener in GetListenersOwnedBy(damage.Target, into)) result = listener.ModifyHealthLost(this, damage, result);
+            return Mathf.Clamp(result, 0, healthLost);
         }
 
         private static void SplitDamage(DamageInfo damage, int block, int health, out int blocked, out int healthLost)

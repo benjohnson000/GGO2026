@@ -162,7 +162,7 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 ### Health, block and statuses
 
 - **Block** is the agreed name (not "shield"). Block absorbs damage before health.
-- **Turns:** the enemy only gets a turn when its intent fires (its countdown reaches 0). Swaps that only tick the countdown are not enemy turns. The player's turn starts right after the enemy's turn, so each side gets one turn per enemy action.
+- **Turns:** the player's turn is a fixed number of swaps (4 for now). It is a player stat, which charms can raise. The player can also end their turn early with an End Turn button. After the last swap (or ending early) the enemy takes its turn and its intent fires; then the player's next turn starts, so each side gets one turn per enemy action. Single swaps are not turns.
 - Block is lost at the **start of its owner's turn**, so the player's block lasts until the enemy has acted. Charms may change this (e.g. "only lose 50% of your block at the start of your turn").
 - Status effects (poison, stun, etc.) are a major part of the game and can be on either side.
 - **Poison:** ticks at the start of its owner's turn (so enemy poison ticks at the start of the enemy turn), dealing damage equal to its stacks, then loses a configurable number of stacks (1 by default). The poison asset can instead be set to tick after every swap (before the enemy countdown ticks).
@@ -225,10 +225,13 @@ Enemy powers (mostly on enemies, adapted to match-3):
 
 ### Enemy intents
 
-- The enemy telegraphs its next action and a countdown in swaps (e.g. "Attack 8 in 3 swaps").
-- **Each intent has its own countdown.** Every accepted swap ticks it down by 1; at 0 the intent fires and the enemy picks its next one.
-- For now enemies pick their next intent **at random**, by weight. Fixed or scripted patterns may come later.
-- **Stun adds swaps** to the enemy's countdown, delaying its intent.
+- The enemy telegraphs what it will do at the end of the player's turn (e.g. "Attack 8"). **Intents have no countdown of their own**: every intent fires when the player's turn ends.
+- **Intent phases:** each enemy lists its intents, then three orders over them. **Startup** intents play in order at the start of the fight, each once (setup statuses, an opening Snooze). **Interrupt** intents play in order after it is interrupted. Afterwards the startup intents carry on, skipping the one that was interrupted. Once those are done, it picks from a **random** pool by weight every turn. Being interrupted again restarts the interrupt intents.
+- **Interrupts** (like Slay the Spire 2's Terror Eel): an enemy can start the fight with an Interrupt status ("lose 120 health to interrupt"). Health lost counts down across turns (block doesn't count). At 0 the intent it is showing is replaced by its first interrupt intent (e.g. Snooze), which fires at the end of the turn instead. By default the status is then gone; a status can instead reset after the enemy's next turn. Whether the interrupting hit can overkill past the threshold depends on the status.
+- **Damage cap** (like Slay the Spire 2's Skulking Colony): an enemy can have a status meaning it can't lose more than X health per turn, with no overkill. The icon counts down what it can still lose and refills each turn.
+- **Stun adds swaps** before the enemy acts, delaying its intent.
+- An intent can do several things (e.g. attack and block); each shows as its own icon and number.
+- **Attacks can hit several times** (e.g. 3x3). Each hit is dealt separately, so block, Thorns and the like apply per hit.
 - The player chooses whether to race the damage, defend, or deal with the threat. Player health makes defensive effects (block, heal) meaningful.
 
 ### Enemy tiles
@@ -279,6 +282,14 @@ Enemy powers (mostly on enemies, adapted to match-3):
 - Each charm reacts to game events such as match, cascade, tile destroyed, encounter start, and damage taken. The board should raise these as clean events so charms are mostly data plus a small script.
 - Show active charms in a bar and flash a charm's icon when it triggers, so the player can see why something happened.
 - Jam scope: roughly 15 to 20 charms.
+
+## Tooltips
+
+- **Hover almost anything** (statuses, tiles, charms, intents) to see a tooltip: a main card for the thing, plus a
+  card for each keyword it mentions (e.g. a tile that applies Poison also explains Poison).
+- **Live numbers:** tooltips show current values, e.g. a Strike's damage after Strength, not the base amount.
+- **Tile text is generated** from the tile's effects, so it always matches their tuning values.
+- **No touch stand-in:** tooltips are mouse hover only; there is no long-press for touch screens.
 
 ## Naming
 

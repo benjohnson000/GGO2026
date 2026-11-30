@@ -10,7 +10,8 @@ namespace ggo2026
     /// Builds an <see cref="Encounter"/> (and its <see cref="Combat"/>) from combatant data and shows it on two
     /// <see cref="CombatantView"/>s, the player on the left of the board and the enemy on the right. A
     /// <see cref="BoardView"/> that references this component applies tile effects to the fight and calls
-    /// <see cref="AdvanceSwap"/> after each accepted swap, which runs the enemy's intents.
+    /// <see cref="AdvanceSwap"/> after each accepted swap, which runs the enemy's intents, and plays the result with
+    /// <see cref="Play(IReadOnlyList{EncounterStep})"/>.
     /// </summary>
     public class EncounterView : MonoBehaviour
     {
@@ -55,8 +56,8 @@ namespace ggo2026
 
         public bool IsOver => Encounter != null && Encounter.IsOver;
 
-        /// <summary>True while events are waiting to be shown, e.g. behind a projectile still in flight.</summary>
-        public bool IsPlaying => queue.Count > 0 || detached.Count > 0;
+        /// <summary>True while events are waiting to be shown, e.g. behind a projectile still in flight or an intent winding up.</summary>
+        public bool IsPlaying => queue.Count > 0 || detached.Count > 0 || playingSteps;
 
         // Events waiting to be shown, in order. An event is shown only once it and everything before it is ready,
         // so a projectile still in flight holds back later events and the views never show them out of order.
@@ -65,6 +66,12 @@ namespace ggo2026
         // Thorns hits in flight, in order. They left the queue when they launched so they don't hold up the hits
         // behind them; only later events about the same combatant wait for them (see CanShow).
         private readonly List<QueuedEvent> detached = new List<QueuedEvent>();
+
+        // Swap results from AdvanceSwap waiting to play, and the coroutine playing them (null when idle). Intent actions
+        // launch from it, after the wind-up and with a gap between them, so they can't go straight into the queue.
+        private readonly Queue<IReadOnlyList<EncounterStep>> pendingSteps = new Queue<IReadOnlyList<EncounterStep>>();
+        // A flag, not the Coroutine: a run with nothing to wait for finishes inside StartCoroutine, before it returns.
+        private bool playingSteps;
         private bool settlePending;
 
         // Set when the enemy's death is shown; the rewards open at the next Settle, once the board has finished too.
@@ -101,7 +108,7 @@ namespace ggo2026
 
             // Health carry-over between fights needs run state, which does not exist yet; both start at full health.
             Combat combat = new Combat(playerData.CreateCombatant(), enemyData.CreateCombatant());
-            Encounter = new Encounter(combat, enemy != null ? enemy.Intents : null, rng);
+            Encounter = new Encounter(combat, enemy != null ? enemy.CreateIntentSchedule(rng) : null);
         }
 
         private void Start()
@@ -110,18 +117,98 @@ namespace ggo2026
 
             if (victoryRoot != null) victoryRoot.SetActive(false);
             if (defeatRoot != null) defeatRoot.SetActive(false);
-            if (playerView != null) playerView.Bind(Combat.Player, Combat.PreviewDamage(Combat.Player), playerData.Poses);
-            if (enemyView != null) enemyView.Bind(Combat.Enemy, Combat.PreviewDamage(Combat.Enemy), enemyData.Poses);
+            if (playerView != null) playerView.Bind(Combat.Player, Combat.PreviewDamage(Combat.Player), playerData.Poses, Combat);
+            if (enemyView != null) enemyView.Bind(Combat.Enemy, Combat.PreviewDamage(Combat.Enemy), enemyData.Poses, Combat);
             Play(Encounter.Begin());
         }
 
         /// <summary>
         /// Ticks the enemy's countdown after an accepted swap and runs its turn if the intent fires.
-        /// Returns the events for the caller to <see cref="Play"/> once the board has finished animating.
+        /// Returns the steps for the caller to <see cref="Play(IReadOnlyList{EncounterStep})"/> once the board has finished animating.
         /// </summary>
-        public List<CombatEvent> AdvanceSwap()
+        public List<EncounterStep> AdvanceSwap()
         {
-            return Encounter != null ? Encounter.AdvanceSwap() : new List<CombatEvent>();
+            return Encounter != null ? Encounter.AdvanceSwap() : new List<EncounterStep>();
+        }
+
+        /// <summary>
+        /// Ends the player's turn early (<see cref="Encounter.EndTurn"/>). Returns the steps for the caller to
+        /// <see cref="Play(IReadOnlyList{EncounterStep})"/>; use <see cref="BoardView.EndTurn"/> from UI, so input waits for them.
+        /// </summary>
+        public List<EncounterStep> EndTurn()
+        {
+            return Encounter != null ? Encounter.EndTurn() : new List<EncounterStep>();
+        }
+
+        /// <summary>Raised for each event as it is shown (in playback order, e.g. after its projectile lands), for UI such as <see cref="TurnView"/>.</summary>
+        public event System.Action<CombatEvent> EventShown;
+
+        /// <summary>
+        /// Shows a swap's countdown tick and enemy turn. Before the first intent action the intent winds up; then each
+        /// action flies from its icon to whoever it affects (the player, or the enemy itself), in that action's
+        /// projectile and colour, with <see cref="IntentView.ActionGap"/> between actions and <see cref="IntentView.HitGap"/>
+        /// between the hits of one attack. Everything else shows as
+        /// <see cref="Play(IReadOnlyList{CombatEvent})"/> does. <see cref="IsPlaying"/> stays true until it has all been shown.
+        /// </summary>
+        public void Play(IReadOnlyList<EncounterStep> steps)
+        {
+            if (steps == null || steps.Count == 0) return;
+
+            pendingSteps.Enqueue(steps);
+            if (playingSteps) return;
+
+            playingSteps = true;
+            StartCoroutine(PlaySteps());
+        }
+
+        private IEnumerator PlaySteps()
+        {
+            while (pendingSteps.Count > 0)
+            {
+                IReadOnlyList<EncounterStep> steps = pendingSteps.Dequeue();
+                bool firstAction = true;
+                foreach (EncounterStep step in steps)
+                {
+                    IntentActionSO action = step.Action;
+                    if (action == null)
+                    {
+                        Enqueue(step.Events, null, Color.white, null);
+                        continue;
+                    }
+
+                    IntentView intentView = enemyView != null ? enemyView.IntentView : null;
+                    if (firstAction)
+                    {
+                        // Let what came first (the countdown reaching 0, turn-start poison) show before the wind-up.
+                        while (queue.Count > 0) yield return null;
+                        float windUp = intentView != null ? intentView.PlayWindUp() : 0f;
+                        if (windUp > 0f) yield return new WaitForSeconds(windUp);
+                    }
+                    else if (intentView != null)
+                    {
+                        // Hits of one attack follow each other quickly; separate actions get a longer beat.
+                        float gap = step.Hit > 0 ? intentView.HitGap : intentView.ActionGap;
+                        if (gap > 0f) yield return new WaitForSeconds(gap);
+                    }
+                    firstAction = false;
+
+                    if (intentView != null) intentView.Fire(step.ActionIndex, step.IsLastHit);
+                    ProjectileStyleSO style = action.Projectile != null ? action.Projectile : defaultProjectile;
+                    Enqueue(step.Events, ActionOrigin(intentView, step.ActionIndex), action.ProjectileColour, style);
+                }
+            }
+
+            playingSteps = false;
+            // A Settle that came while this was running waited for it.
+            Flush();
+        }
+
+        /// <summary>Where an intent action's projectiles launch: its icon, else the enemy, else nowhere (shown instantly).</summary>
+        private Vector3? ActionOrigin(IntentView intentView, int actionIndex)
+        {
+            if (intentView != null) return intentView.GetActionPoint(actionIndex).position;
+            if (enemyView != null) return enemyView.HitPoint.position;
+            return null;
         }
 
         /// <summary>Shows events from the fight, in order. Instant unless queued behind a projectile still in flight.</summary>
@@ -173,11 +260,15 @@ namespace ggo2026
             Flush();
         }
 
-        /// <summary>True for changes done to a combatant. Deaths, turn starts and new intents only follow from those.</summary>
+        /// <summary>
+        /// True for changes done to a combatant. Deaths, turn starts, new intents and reactions (e.g. Interrupt counting
+        /// down) only follow from those, so they show once what caused them has landed.
+        /// </summary>
         private static bool FliesToTarget(CombatEvent combatEvent)
         {
+            if (combatEvent is StatusChangedEvent status) return !status.IsReaction;
             return combatEvent is DamageEvent || combatEvent is BlockChangedEvent || combatEvent is HealedEvent
-                || combatEvent is StatusChangedEvent || combatEvent is CountdownChangedEvent;
+                || combatEvent is CountdownChangedEvent;
         }
 
         /// <summary>
@@ -264,7 +355,7 @@ namespace ggo2026
                 Show(front.Event);
             }
 
-            if (!settlePending || queue.Count > 0 || detached.Count > 0) return;
+            if (!settlePending || queue.Count > 0 || detached.Count > 0 || playingSteps) return;
 
             settlePending = false;
             if (playerView != null) playerView.Settle();
@@ -327,6 +418,7 @@ namespace ggo2026
         {
             if (playerView != null) playerView.Apply(combatEvent);
             if (enemyView != null) enemyView.Apply(combatEvent);
+            EventShown?.Invoke(combatEvent);
 
             if (combatEvent is CombatantDiedEvent died)
             {
@@ -397,7 +489,7 @@ namespace ggo2026
         [ContextMenu("Debug: Apply Status To Player")]
         private void DebugStatusPlayer() => DebugRun(() => new ApplyStatusAction(Combat.Player, debugStatus, debugAmount));
 
-        [ContextMenu("Debug: Delay Enemy Intent")]
+        [ContextMenu("Debug: Add Swaps To Player Turn")]
         private void DebugDelayIntent() => DebugRun(() => new ChangeCountdownAction(Combat.Enemy, debugAmount));
 
         [ContextMenu("Debug: Advance Swap")]

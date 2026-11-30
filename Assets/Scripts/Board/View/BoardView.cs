@@ -38,7 +38,7 @@ namespace ggo2026
         private List<BoardEvent> pendingEvents;
 
         // The enemy's countdown and turn after a swap, shown once the swap's board events have played.
-        private List<CombatEvent> pendingTurnEvents;
+        private List<EncounterStep> pendingTurnEvents;
 
         private Camera cam;
         private bool subscribed;
@@ -46,6 +46,10 @@ namespace ggo2026
         private bool dragging;
         private Vector2Int dragCell;
         private Vector2 dragStartLocal;
+
+        // The tile whose tooltip is shown or waiting, and the source given to the TooltipController for it.
+        private Tile hoveredTile;
+        private TileTooltipSource hoverSource;
 
         // Reused by every move animation. Only one animation runs at a time.
         private readonly List<Transform> moveTargets = new List<Transform>();
@@ -122,6 +126,7 @@ namespace ggo2026
         private void OnDisable()
         {
             dragging = false;
+            ClearHover();
             if (!subscribed) return;
 
             InputManager input = InputManager.instance;
@@ -139,6 +144,8 @@ namespace ggo2026
         {
             if (events == null || events.Count == 0) return;
 
+            // Tiles are about to move and pop, so a tile's tooltip would point at the wrong place.
+            ClearHover();
             pendingEvents = events;
             TransitionToState(EBoardState.Animating);
         }
@@ -167,9 +174,14 @@ namespace ggo2026
 
             if (pendingTurnEvents != null)
             {
-                List<CombatEvent> turnEvents = pendingTurnEvents;
+                List<EncounterStep> turnEvents = pendingTurnEvents;
                 pendingTurnEvents = null;
-                if (encounter != null) encounter.Play(turnEvents);
+                if (encounter != null)
+                {
+                    encounter.Play(turnEvents);
+                    // The enemy's wind-up and projectiles play before input returns.
+                    while (encounter.IsPlaying) yield return null;
+                }
             }
 
             // Checked after the turn events, since the enemy can also die on its own turn (e.g. to poison).
@@ -723,6 +735,28 @@ namespace ggo2026
             subscribed = true;
         }
 
+        /// <summary>True when the player could end their turn now: the board is idle, the fight is on and no menu is open.</summary>
+        public bool CanEndTurn => encounter != null && encounter.Encounter != null && CanAcceptInput();
+
+        /// <summary>
+        /// Ends the player's turn early, e.g. from an End Turn button's OnClick: the enemy takes its turn, played like the
+        /// one after a last swap, and input waits for it. Does nothing unless <see cref="CanEndTurn"/>.
+        /// </summary>
+        public void EndTurn()
+        {
+            if (!CanEndTurn) return;
+
+            List<EncounterStep> steps = encounter.EndTurn();
+            if (steps.Count == 0) return;
+
+            dragging = false;
+            ClearHover();
+            // No board events; PlayEvents goes straight to the enemy's turn.
+            pendingTurnEvents = steps;
+            pendingEvents = new List<BoardEvent>();
+            TransitionToState(EBoardState.Animating);
+        }
+
         private bool CanAcceptInput()
         {
             // A menu open over the board (e.g. the deck) takes the pointer, so no swaps happen behind it.
@@ -732,6 +766,8 @@ namespace ggo2026
 
         private void OnPointerPressed(Vector2 screenPosition)
         {
+            // The press closes any tooltip; forgetting the tile lets it show again on release.
+            ClearHover();
             if (!CanAcceptInput()) return;
             if (!TryScreenToLocal(screenPosition, out Vector2 local)) return;
             if (!TryLocalToCell(local, out Vector2Int cell)) return;
@@ -743,7 +779,11 @@ namespace ggo2026
 
         private void OnPointerMoved(Vector2 screenPosition)
         {
-            if (!dragging) return;
+            if (!dragging)
+            {
+                UpdateHover(screenPosition);
+                return;
+            }
             if (!CanAcceptInput())
             {
                 dragging = false;
@@ -779,6 +819,56 @@ namespace ggo2026
         private void OnPointerReleased(Vector2 screenPosition)
         {
             dragging = false;
+            UpdateHover(screenPosition);
+        }
+
+        /// <summary>Shows the tooltip of the tile under the pointer, or hides it. Called when the board settles.</summary>
+        internal void UpdateHover()
+        {
+            InputManager input = InputManager.instance;
+            if (input != null) UpdateHover(input.PointerPosition);
+        }
+
+        /// <summary>
+        /// Shows the tooltip of the tile under <paramref name="screenPosition"/>, with live numbers from the fight, while
+        /// the board is idle and nothing is dragged or open over it. Hides it otherwise.
+        /// </summary>
+        private void UpdateHover(Vector2 screenPosition)
+        {
+            Tile tile = null;
+            Vector2Int cell = default;
+            bool canHover = Board != null && HasState && currentStateKey == EBoardState.Idle && !dragging && !MenuPanel.IsInputBlocked;
+            if (canHover && TryScreenToLocal(screenPosition, out Vector2 local) && TryLocalToCell(local, out cell))
+            {
+                tile = Board.GetTile(cell);
+            }
+            if (tile == hoveredTile) return;
+
+            ClearHover();
+            TooltipController tooltips = TooltipController.instance;
+            if (tile == null || tooltips == null) return;
+
+            hoveredTile = tile;
+            hoverSource = new TileTooltipSource(tile, Board.Combat);
+            tooltips.Show(hoverSource, GetCellBounds(cell));
+        }
+
+        private void ClearHover()
+        {
+            TooltipController tooltips = TooltipController.instance;
+            if (hoverSource != null && tooltips != null) tooltips.Hide(hoverSource);
+
+            hoveredTile = null;
+            hoverSource = null;
+        }
+
+        /// <summary>A cell's area in world space, for placing its tooltip beside it.</summary>
+        private Bounds GetCellBounds(Vector2Int cell)
+        {
+            Vector3 centre = transform.TransformPoint(CellToLocal(cell));
+            Vector3 scale = transform.lossyScale;
+            Vector3 size = new Vector3(settings.CellSize * Mathf.Abs(scale.x), settings.CellSize * Mathf.Abs(scale.y), 0f);
+            return new Bounds(centre, size);
         }
 
         /// <summary>Projects a screen point onto the board's plane, in this transform's local space.</summary>

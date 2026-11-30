@@ -19,6 +19,12 @@ namespace ggo2026
         [Tooltip("On: aims at tiles that have effects first, so lasers set off chains; plain tiles are only hit once none are left. Off: any tile.")]
         [SerializeField] private bool preferTilesWithEffects = true;
 
+        public override void Describe(EffectDescriber describer)
+        {
+            string line = count == 1 ? "Destroy a random tile" : $"Destroy {count} random tiles";
+            describer.AddLine(preferTilesWithEffects ? line + ", aiming for tiles with effects first." : line + ".");
+        }
+
         public override TileEffectActivatedEvent Activate(TileEffectContext context)
         {
             Board board = context.Board;

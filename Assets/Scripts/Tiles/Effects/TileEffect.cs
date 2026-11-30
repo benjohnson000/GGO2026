@@ -50,5 +50,13 @@ namespace ggo2026
         /// <see cref="CombatAction"/>s on <see cref="TileEffectContext.Combat"/>. Return null if nothing happened.
         /// </summary>
         public abstract TileEffectActivatedEvent Activate(TileEffectContext context);
+
+        /// <summary>
+        /// Adds this effect's line to the tile's tooltip, generated from its tuning values so the text never goes out
+        /// of date, plus a keyword card for anything it mentions (e.g. the status it applies). Use
+        /// <see cref="EffectDescriber.Combat"/> for live numbers when it isn't null. Must change nothing.
+        /// An effect that doesn't override this adds no text.
+        /// </summary>
+        public virtual void Describe(EffectDescriber describer) { }
     }
 }

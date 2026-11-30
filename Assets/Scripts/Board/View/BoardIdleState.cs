@@ -5,9 +5,18 @@ namespace ggo2026
     /// <summary>The board accepts input. <see cref="BoardView"/> checks for this state before starting a drag.</summary>
     public class BoardIdleState : BaseState<EBoardState>
     {
-        public BoardIdleState(EBoardState key, StateMachine<EBoardState> ctx) : base(key, ctx) { }
+        private readonly BoardView view;
 
-        public override void Enter() { }
+        public BoardIdleState(EBoardState key, BoardView view) : base(key, view)
+        {
+            this.view = view;
+        }
+
+        // The pointer may have come to rest on a tile while the board was animating.
+        public override void Enter()
+        {
+            view.UpdateHover();
+        }
 
         public override void Update() { }
 

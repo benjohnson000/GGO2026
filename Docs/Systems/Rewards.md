@@ -23,7 +23,7 @@ collected. Either way it closes the screen and starts the next fight (for now, t
 | `TileChoicePick` | What `onPicked` receives: the `Offer`, plus `TileOrigin` and `PlainOrigin` (world positions of the two tiles on the picked card) |
 | `TileChoiceScreen` | The pick-3 screen. One card per offer under `layoutRoot`; Skip closes without picking. Hides `hideWhileOpen` (the reward list) while open |
 | `TileRewardItemView` | One card (on the `TileRewardItem` prefab): reward tile and count, plain tile and count, button |
-| `TileImage` | `Board/View/`. Draws a `TileDataSO` in UI: palette outline (its own layer, `GGO2026/UI Tile Outline` shader) behind the shape, the shape masking the pattern, icon on top; or the custom sprite |
+| `TileImage` | `Board/View/`. Draws a `TileDataSO` in UI: palette outline (its own layer, `GGO2026/UI Tile Outline` shader) behind the shape, the shape masking the pattern, icon on top; or the custom sprite. Hovering the shape shows the tile's [tooltip](Tooltips.md#tiles) (base numbers) unless `showTooltip` is off; clicks still reach the card's button |
 | `RewardScreen` | Singleton in the UI scene. `Show(rewards, onFinished)`, `Hide()` (also hides the tile choice screen), `IsOpen`, `AllClaimed`. Panels slide if they have a `MenuPanel` |
 | `RewardListItemView` | One row (on the `RewardListItem` prefab): title, optional icon, button |
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using benjohnson;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,10 +10,10 @@ namespace ggo2026
     /// for menus such as the tile choice screen. Builds its own child layers, stretched to fill this rect: the outline
     /// (the shape drawn with the GGO2026/UI Tile Outline shader), the shape on top of it (a <see cref="Mask"/>, so the
     /// pattern is clipped to it), the pattern inside it, and the icon. A tile with a custom sprite is drawn as that one
-    /// sprite, untinted, outlined unless the tile turns that off.
+    /// sprite, untinted, outlined unless the tile turns that off. Hovering the tile shows its tooltip, with base numbers.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
-    public class TileImage : MonoBehaviour
+    public class TileImage : MonoBehaviour, ITooltipSource
     {
         private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
         private static readonly int OutlineThicknessId = Shader.PropertyToID("_OutlineThickness");
@@ -25,6 +26,10 @@ namespace ggo2026
 
         [Tooltip("The GGO2026/UI Tile Outline shader. Without it (or a palette) tiles are drawn without an outline.")]
         [SerializeField] private Shader outlineShader;
+
+        [Tooltip("Show the tile's tooltip on hover (its shape takes the pointer; clicks still reach a button holding it). " +
+                 "Turn off for tiles that are only decoration, such as ones flying to the deck.")]
+        [SerializeField] private bool showTooltip = true;
 
         private Image outline;
         private Image shape;
@@ -68,6 +73,16 @@ namespace ggo2026
             shapeMask.enabled = pattern.gameObject.activeSelf;
         }
 
+        /// <summary>
+        /// The drawn tile's tooltip. Base numbers: a tile in a menu isn't about to fire, and menus are also shown
+        /// outside fights.
+        /// </summary>
+        public void BuildTooltip(TooltipContent content)
+        {
+            if (Data == null) return;
+            new TileTooltipSource(Data, null).BuildTooltip(content);
+        }
+
         private void BuildLayers()
         {
             if (shape != null) return;
@@ -76,6 +91,12 @@ namespace ggo2026
             // is the pattern's mask and the mask would otherwise let the pattern spill into the outline.
             outline = CreateLayer("Outline", transform);
             shape = CreateLayer("Shape", transform);
+            if (showTooltip)
+            {
+                // The shape is the hover area. Pointer events bubble up, so a button holding the tile still gets clicks.
+                shape.raycastTarget = true;
+                if (!TryGetComponent(out TooltipTrigger _)) gameObject.AddComponent<TooltipTrigger>();
+            }
             shapeMask = shape.gameObject.AddComponent<Mask>();
             shapeMask.showMaskGraphic = true;
             pattern = CreateLayer("Pattern", shape.transform);
@@ -126,7 +147,7 @@ namespace ggo2026
 
             Image image = go.AddComponent<Image>();
             image.preserveAspect = true;
-            image.raycastTarget = false; // Clicks go to whatever button holds this tile.
+            image.raycastTarget = false; // Only the shape takes the pointer, for the tooltip (see BuildLayers).
             return image;
         }
 

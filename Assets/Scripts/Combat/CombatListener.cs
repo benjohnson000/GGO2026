@@ -54,6 +54,15 @@ namespace ggo2026
         /// <summary>The owner's turn is starting and they will lose <paramref name="amount"/> block (all of it by default). Returns the amount to lose.</summary>
         public virtual int ModifyBlockLost(Combat combat, int amount) => amount;
 
+        /// <summary>
+        /// The owner is about to lose <paramref name="healthLost"/> health (more than 0) to <paramref name="damage"/>,
+        /// after block. Returns the health to lose, e.g. less to cap the damage it can take. Also runs for previews.
+        /// </summary>
+        public virtual int ModifyHealthLost(Combat combat, DamageInfo damage, int healthLost) => healthLost;
+
+        /// <summary>The owner (the player) gets <paramref name="swaps"/> swaps per turn. Returns how many to get, e.g. more for a charm.</summary>
+        public virtual int ModifySwapsPerTurn(Combat combat, int swaps) => swaps;
+
         public virtual void OnDamageDealt(Combat combat, DamageEvent damageEvent) { }
 
         public virtual void OnBlockChanged(Combat combat, BlockChangedEvent blockEvent) { }
@@ -66,7 +75,7 @@ namespace ggo2026
         public virtual void OnTurnStarted(Combat combat, Combatant combatant) { }
 
         /// <summary>
-        /// A turn ended. The player's ends when the enemy's intent fires, just before the enemy's turn starts; the
+        /// A turn ended. The player's ends after their last swap of the turn, just before the enemy's turn starts; the
         /// enemy's ends after its intent's actions, just before the player's turn starts.
         /// </summary>
         public virtual void OnTurnEnded(Combat combat, Combatant combatant) { }
@@ -74,8 +83,14 @@ namespace ggo2026
         /// <summary>An accepted swap has fully resolved. Runs before the enemy countdown ticks, so before any turn it causes.</summary>
         public virtual void OnSwapEnded(Combat combat) { }
 
-        /// <summary>An intent countdown changed: ticked down by a swap, delayed (e.g. by stun) or set for a new intent.</summary>
+        /// <summary>
+        /// The swaps left before the enemy acts changed: ticked down by a swap, delayed (e.g. by stun) or set at the
+        /// start of the player's turn.
+        /// </summary>
         public virtual void OnCountdownChanged(Combat combat, CountdownChangedEvent countdownEvent) { }
+
+        /// <summary>An enemy's intent changed: a new one was picked, or it was interrupted (<see cref="IntentChangedEvent.Interrupted"/>).</summary>
+        public virtual void OnIntentChanged(Combat combat, IntentChangedEvent intentEvent) { }
 
         public virtual void OnCombatantDied(Combat combat, CombatantDiedEvent diedEvent) { }
     }

@@ -22,5 +22,11 @@ namespace ggo2026
         /// band from the empty end. Must change nothing.
         /// </summary>
         public virtual int KillThreshold => 0;
+
+        /// <summary>
+        /// True to stay on the combatant (and its icon showing "0") when its stacks reach 0, e.g. a damage cap that
+        /// refills each turn. Otherwise a status at 0 stacks is removed.
+        /// </summary>
+        public virtual bool StaysAtZeroStacks => false;
     }
 }

@@ -14,5 +14,11 @@ namespace ggo2026
         {
             return new HealAction(context.Owner, amount);
         }
+
+        // Healing has no modifiers yet, so the number is always the base one.
+        public override void Describe(EffectDescriber describer)
+        {
+            describer.AddLine($"Heal {amount}.");
+        }
     }
 }

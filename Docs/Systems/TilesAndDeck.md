@@ -92,7 +92,7 @@ e.g. playing the Game scene without the UI scene.
 | `Deck` | Plain C# | One `TileDataSO` per copy. `Tiles`, `Count`, `Add(data, count)` (validates colour), `AddTo(pool)` (fresh `Tile`s), `Changed` event |
 | `PlayerDeck` | `Singleton` in the UI scene | Owns the run's `Deck`, seeded from its `startingDeck` on Awake. The UI scene stays loaded, so the deck survives fight reloads |
 | `DeckScreen` | `Singleton` in the UI scene | `ShowAdded(data, count, origin)` flies added tiles to the deck icon (see below). The deck menu: one `TileCountView` per different tile, with its count, sorted by colour then name. Toggled by the top bar's Deck button, whose text shows the deck size |
-| `TileCountView` | MonoBehaviour (`Board/View/`) | On the `TileView` prefab: a `TileImage` and a count badge (`countFormat` `x{0}`, optional `hideSingleCount`) |
+| `TileCountView` | MonoBehaviour (`Board/View/`) | On the `TileView` prefab: a `TileImage` and a count badge (`countFormat` `x{0}`, optional `hideSingleCount`). Hovering the tile shows its [tooltip](Tooltips.md#tiles) through the `TileImage` |
 
 - The deck holds definitions, not `Tile`s: each fight's `BoardView.Start` calls `deck.AddTo(pool)`, so fillers,
   combos and board state never carry over.
@@ -175,6 +175,13 @@ inside the tile asset with their own values. How effects fire and how to add one
 [Board › Tile effects](Board.md#tile-effects). Board effects: `LineClearEffect`, `ColourBombEffect`, `LaserEffect`, `ExplosionEffect`. Combat
 effects: `DealDamageEffect`, `GainBlockEffect`, `HealEffect`, `ApplyStatusEffect`. Trigger order within a
 match and cascade interaction are still **open design questions**.
+
+**Tooltip text** is generated: each effect overrides `TileEffect.Describe(EffectDescriber)` to add one line from
+its own tuning values (and a keyword card for any status it applies). Numbers are live in a fight, through
+`Combat.PreviewDamageDealt` / `PreviewBlockGained`, and coloured when modifiers change them. A new effect should
+override `Describe`, or it adds no text. `TileTooltipSource` builds a tile's whole tooltip from a `Tile` or a
+`TileDataSO`. See [Tooltips › Tiles](Tooltips.md#tiles).
+
 Constraints already settled by the design that the implementation must respect:
 
 - Effects never influence matching â€” only `Colour` does.

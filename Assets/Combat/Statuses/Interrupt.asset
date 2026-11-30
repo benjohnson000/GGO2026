@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40323692c358bd148b42da4754f85a85, type: 3}
+  m_Name: Interrupt
+  m_EditorClassIdentifier: ggo2026::ggo2026.InterruptStatusSO
+  displayName: Interupt
+  icon: {fileID: 1580448548, guid: 772c731695356654bb3255554ec94552, type: 3}
+  colour: {r: 1, g: 0.8352942, b: 0.41176474, a: 1}
+  overrideBarColour: 0
+  barColour: {r: 1, g: 1, b: 1, a: 1}
+  description: 
+  isDebuff: 0
+  overkill: 1

@@ -21,8 +21,9 @@ namespace ggo2026
         [Tooltip("Optional. Where status icons go. Without it, statuses aren't shown.")]
         [SerializeField] private StatusRowView statusRow;
 
-        [Tooltip("Enemy only: the telegraphed intent and its countdown, e.g. \"Attack 6 in 3\". Empty while there is no intent.")]
-        [SerializeField] private TMP_Text intentText;
+        [Tooltip("Enemy only: the telegraphed intent, one icon and number per action. Empty while there is no intent. " +
+                 "Hovering it shows the intent's tooltip, so leave Raycast Target on for its icons.")]
+        [SerializeField] private IntentView intentView;
 
         [Tooltip("Optional. Where projectiles from tiles land, e.g. the portrait. Defaults to this object's pivot.")]
         [SerializeField] private Transform hitPoint;
@@ -48,8 +49,11 @@ namespace ggo2026
         private int maxHealth;
         private int block;
         private bool dead;
-        private string intent;
+        private EnemyIntent intentData;
         private int countdown;
+        private Combat combat;
+        private readonly IntentTooltipSource intentTooltip = new IntentTooltipSource();
+        private TooltipTrigger intentTrigger;
         private DamagePreview preview;
         private CombatantPoses poses;
         private CombatantPose pose;
@@ -60,13 +64,23 @@ namespace ggo2026
         /// <summary>Where projectiles from tiles aimed at this combatant land.</summary>
         public Transform HitPoint => hitPoint != null ? hitPoint : transform;
 
+        /// <summary>The intent display, or null (e.g. on the player).</summary>
+        public IntentView IntentView => intentView;
 
         /// <summary>Shows <paramref name="combatant"/> as it is right now.</summary>
         /// <param name="damagePreview">Its current <see cref="Combat.PreviewDamage"/>, for the health bar.</param>
         /// <param name="combatantPoses">Its portrait sprites, from its <see cref="CombatantDataSO"/>. Null leaves the portrait as it is.</param>
-        public void Bind(Combatant combatant, DamagePreview damagePreview, CombatantPoses combatantPoses = null)
+        /// <param name="fight">The fight it is in, for live numbers in the intent's tooltip. Null shows base numbers.</param>
+        public void Bind(Combatant combatant, DamagePreview damagePreview, CombatantPoses combatantPoses = null, Combat fight = null)
         {
             Combatant = combatant;
+            combat = fight;
+            intentData = null;
+            if (intentView != null && intentTrigger == null)
+            {
+                // One already on the intent root is used as it is. Hovering any of its icons reaches it.
+                if (!intentView.TryGetComponent(out intentTrigger)) intentTrigger = intentView.gameObject.AddComponent<TooltipTrigger>();
+            }
             preview = damagePreview;
             poses = combatantPoses;
             if (portrait == null && hitPoint != null) portrait = hitPoint.GetComponent<Image>();
@@ -74,14 +88,14 @@ namespace ggo2026
             maxHealth = combatant.MaxHealth;
             block = combatant.Block;
             dead = combatant.IsDead;
-            intent = null;
             countdown = combatant.IntentCountdown;
+            if (intentView != null) intentView.Clear();
 
             if (statusRow != null)
             {
                 statusRow.ResetRow();
                 // What is already active appears without animating.
-                foreach (StatusEffect status in combatant.Statuses) statusRow.SetStatus(status.Data, status.Stacks, false);
+                foreach (StatusEffect status in combatant.Statuses) statusRow.SetStatus(status.Data, status.Stacks, false, false);
             }
 
             if (healthBar != null) healthBar.ResetBar(health, maxHealth);
@@ -153,18 +167,22 @@ namespace ggo2026
                     if (blockChanged.OldBlock > 0 && blockChanged.NewBlock == 0 && healthBar != null) healthBar.BreakBlock();
                     break;
                 case StatusChangedEvent status:
-                    if (statusRow != null) statusRow.SetStatus(status.Status, status.NewStacks, true);
+                    if (statusRow != null) statusRow.SetStatus(status.Status, status.NewStacks, true, status.WasRemoved);
                     break;
                 case CombatantDiedEvent _:
                     dead = true;
-                    intent = null;
+                    intentData = null;
+                    if (intentView != null) intentView.Clear();
                     SetPose(CombatantPose.Defeated, 0f);
                     break;
                 case IntentChangedEvent intentChanged:
-                    intent = intentChanged.Intent?.Describe();
+                    intentData = intentChanged.Intent;
+                    if (intentView != null) intentView.Show(intentData, true, intentChanged.Interrupted);
                     break;
                 case CountdownChangedEvent countdownChanged:
                     countdown = countdownChanged.NewCountdown;
+                    // Only ticks toward firing punch; a new intent's countdown being set doesn't.
+                    if (intentView != null && intentData != null && countdownChanged.NewCountdown < countdownChanged.OldCountdown) intentView.PunchTick();
                     break;
                 default:
                     RefreshHealthBar();
@@ -229,7 +247,16 @@ namespace ggo2026
 
             if (nameText != null) nameText.text = dead ? $"{Combatant.DisplayName} (defeated)" : Combatant.DisplayName;
             RefreshHealthBar();
-            if (intentText != null) intentText.text = string.IsNullOrEmpty(intent) ? string.Empty : $"{intent} in {countdown}";
+            RefreshIntentTooltip();
+        }
+
+        /// <summary>Keeps the intent's tooltip in step with what the intent shows; no intent, no tooltip.</summary>
+        private void RefreshIntentTooltip()
+        {
+            if (intentTrigger == null) return;
+
+            intentTooltip.Set(combat, Combatant, intentData, countdown);
+            intentTrigger.SetSource(intentData != null ? intentTooltip : null);
         }
 
         private void RefreshHealthBar()

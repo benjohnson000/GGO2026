@@ -21,6 +21,12 @@ namespace ggo2026
         // Queues no combat actions and sends no projectiles.
         public override bool UsesProjectile => false;
 
+        public override void Describe(EffectDescriber describer)
+        {
+            int size = radius * 2 + 1;
+            describer.AddLine($"Destroy the {size}x{size} area around it.");
+        }
+
         public override TileEffectActivatedEvent Activate(TileEffectContext context)
         {
             Board board = context.Board;

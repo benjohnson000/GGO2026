@@ -14,5 +14,11 @@ namespace ggo2026
         {
             return new GainBlockAction(context.Owner, amount);
         }
+
+        public override void Describe(EffectDescriber describer)
+        {
+            int live = describer.Combat != null ? describer.Combat.PreviewBlockGained(describer.Owner, amount) : amount;
+            describer.AddLine($"Gain {describer.Number(amount, live)} Block.");
+        }
     }
 }

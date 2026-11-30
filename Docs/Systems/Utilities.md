@@ -13,6 +13,7 @@ from here.** Use these before writing new infrastructure.
 | [Audio](#audio) | `Sound/` | One-shot SFX and looping music |
 | [Save/load](#saveload) | `SaveLoad/SaveLoadSystem.cs` | JSON files in `persistentDataPath` |
 | [Menu panels](#menu-panels) | `MenuPanel.cs` | UI panels that slide up into view and back down to hide |
+| [Tooltips](Tooltips.md) | `Tooltips/` | Hover tooltips made of cards; see its own doc |
 | [Misc](#misc) | `Utilities.cs`, `CanvasCameraAssigner.cs`, `MatchWorldCanvasToCamera.cs`, `DisableOnStart.cs`, `RendererTint.cs`, `PixelOutline.cs`, `GraphicFlash.cs`, `ScrollingSprite.cs`, `Bob.cs` | Small helpers |
 
 ## Singleton<T>

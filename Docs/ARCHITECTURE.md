@@ -13,13 +13,14 @@ For what the game *is*, see [DESIGN.md](DESIGN.md). For coding conventions, see
 | `Assets/Scripts/Board/View/` | `ggo2026` | `BoardView`, `TileView`, `TileImage` (tiles in UI), view states, palette and view settings | [Board View](Systems/BoardView.md) |
 | `Assets/Scripts/Tiles/` | `ggo2026` | `Tile`, `TilePool`, `TileDataSO`, `StartingDeckSO`, `TileColour`; `Effects/` for `TileEffect` and subclasses | [Tiles and Deck](Systems/TilesAndDeck.md) |
 | `Assets/Scripts/Combat/` | `ggo2026` | `Combat`, `Combatant`, actions, events, listeners, statuses, `CombatantView`, `EncounterView` | [Combat](Systems/Combat.md) |
-| `Assets/Scripts/Encounter/` | `ggo2026` | `Encounter` turn flow, `EnemyDataSO`, `EnemyIntent`; `Intents/` for `IntentAction` and subclasses | [Encounter](Systems/Encounter.md) |
+| `Assets/Scripts/Encounter/` | `ggo2026` | `Encounter` turn flow, `EnemyDataSO`, `EnemyIntent`; `IntentActionEntry`; `Intents/` for the `IntentActionSO` action assets | [Encounter](Systems/Encounter.md) |
 | `Assets/Scripts/Deck/` | `ggo2026` | `Deck` (the run's deck), `PlayerDeck` (owner, UI scene), `DeckScreen` (deck menu) | [Tiles and Deck](Systems/TilesAndDeck.md#run-deck) |
 | `Assets/Scripts/Coins/` | `ggo2026` | `CoinPurse` (rules), `CoinsView` (top bar counter, flying coins) | [Coins](Systems/Coins.md) |
 | `Assets/Scripts/Rewards/` | `ggo2026` | `Reward` and subclasses, `RewardSource` and subclasses, `RewardScreen`, `RewardListItemView`, `RewardListSO` (global rewards), `TileRewardPoolSO`, `TileChoiceScreen`, `TileRewardItemView` | [Rewards](Systems/Rewards.md) |
 | `Assets/Scripts/Ambient/` | `ggo2026` | Background life: `Bird`, `BirdSpawner`, `BirdFlock` (charm hooks) | [Ambient Birds](Systems/AmbientBirds.md) |
 | `Assets/Scripts/Editor/` | `ggo2026` | Tile inspector and Tile Editor window (editor-only assembly) | [Tile Editor](Systems/TileEditor.md) |
 | `Assets/Scripts/Utilities/` | `benjohnson` | Game-agnostic infrastructure | [Utilities](Systems/Utilities.md) |
+| `Assets/Scripts/Utilities/Tooltips/` | `benjohnson` | Hover tooltips: `TooltipController`, `TooltipTrigger`, `TooltipContent`, `ITooltipSource`, `ITooltipKeyword` | [Tooltips](Systems/Tooltips.md) |
 | `Assets/Art/Shaders/` | â€“ | `GGO2026/Tile Outline` sprite shader, `GGO2026/UI Tile Outline` for tiles in UI (`TileImage`) | [Board View](Systems/BoardView.md#tile-outline-shader) |
 
 `Utilities/` must never reference `ggo2026` code. Game code may use `benjohnson` freely.
@@ -114,6 +115,9 @@ Built:
   another colour). See [Rewards](Systems/Rewards.md).
 - Run deck that persists across fights, grows with tile rewards and is shown in the top bar's deck menu. See
   [Tiles and Deck](Systems/TilesAndDeck.md#run-deck).
+- Tooltips: hover a status icon, a tile (on the board, on tile choice cards, in the deck screen) or the enemy's
+  intent. Tile and intent text is generated from their effects, with live numbers in a fight, and applied statuses
+  get their own keyword card. See [Tooltips](Systems/Tooltips.md).
 - Infrastructure: scene loading, transitions, input, audio managers, save/load.
 
 Not built yet (see [DESIGN.md â€º Open Questions](DESIGN.md#open-questions) before starting any of these):

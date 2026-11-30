@@ -9,10 +9,10 @@ namespace ggo2026
     /// <summary>
     /// One icon in a <see cref="StatusRowView"/>, on the root of the row's icon prefab. The prefab decides the size,
     /// layout, font and badge; this fills in the status's sprite, colour and stacks, and outlines the icon. Pops in,
-    /// pulses when its count changes and shrinks out when removed.
+    /// pulses when its count changes and shrinks out when removed. Hovering it shows the status's tooltip.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
-    public class StatusIconView : MonoBehaviour
+    public class StatusIconView : MonoBehaviour, ITooltipSource
     {
         [Tooltip("Gets the status's icon and colour, and an outline (add a Pixel Outline to it to tune that). A status without an icon is a square of its colour.")]
         [SerializeField] private Image iconImage;
@@ -24,10 +24,12 @@ namespace ggo2026
         [SerializeField] private TMP_Text letterText;
 
         private StatusRowView row;
+        private StatusDataSO status;
         private Vector3 restScale;
         private float currentScale = 1f;
         private Coroutine routine;
         private int count;
+        private bool hasCount;
         private bool removing;
 
         public RectTransform Rect { get; private set; }
@@ -47,9 +49,11 @@ namespace ggo2026
         /// <summary>Shows <paramref name="newCount"/>, popping in from nothing or pulsing if it changed.</summary>
         public void SetCount(int newCount, bool animate)
         {
-            if (newCount == count) return;
+            if (hasCount && newCount == count) return;
 
-            bool appearing = count == 0;
+            // Only the first count pops in; a status that stays at 0 stacks just pulses when it refills.
+            bool appearing = !hasCount;
+            hasCount = true;
             count = newCount;
             if (countText != null) countText.text = count.ToString();
 
@@ -85,10 +89,19 @@ namespace ggo2026
             else if (row != null) SetScale(1f);
         }
 
-        private void Init(StatusRowView owner, StatusDataSO status)
+        public void BuildTooltip(TooltipContent content)
+        {
+            content.SetMain(status);
+        }
+
+        private void Init(StatusRowView owner, StatusDataSO shownStatus)
         {
             row = owner;
+            status = shownStatus;
             restScale = transform.localScale;
+
+            // Finds this view as its source. One added to the prefab is used as it is.
+            if (!TryGetComponent(out TooltipTrigger _)) gameObject.AddComponent<TooltipTrigger>();
 
             Rect = (RectTransform)transform;
             Size = Vector2.Scale(Rect.rect.size, restScale);

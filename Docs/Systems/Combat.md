@@ -13,7 +13,8 @@ are plain C# that resolve instantly and return an ordered list of events; views 
 | `CombatListener` | Base for statuses, charms and affixes: modifier and trigger hooks. |
 | `StatusEffect`, `StatusDataSO` (`Status/`) | A status's runtime stacks and behaviour, and its asset. |
 | `PoisonStatusSO`, `PoisonStatus` | The first status, and the example to copy. |
-| Core statuses (`Status/`) | Strength, Dexterity, Vulnerable, Weak, Frail, Artifact, Thorns, Regen, Ritual, Dread. See [Core statuses](#core-statuses). |
+| Core statuses (`Status/`) | Strength, Dexterity, Vulnerable, Weak, Frail, Artifact, Thorns, Regen, Ritual, Dread. See [Core statuses](#core-statuses). Interrupt (`InterruptStatusSO`) and Damage Cap (`DamageCapStatusSO`), usually starting statuses: see [Encounter › Interrupts](Encounter.md#interrupts) and [Damage cap](Encounter.md#damage-cap). |
+| `StatusStacks` | Serializable status + stacks, for `CombatantDataSO.startingStatuses` (applied by `Encounter.Begin`). |
 | `DurationStatusSO`, `DurationStatus` | Base for statuses whose stacks are turns (Vulnerable, Weak, Frail). |
 | `CombatantDataSO` | Name, max health and portrait [poses](#poses) for a player or enemy. |
 | `CombatantPoses`, `CombatantPose` | The portrait sprites for idle, attack, hurt and defeated, and how long the brief ones last. See [Poses](#poses). |
@@ -36,6 +37,10 @@ List<CombatEvent> events = combat.Resolve();
 
 combat.AddListener(charm, combat.Player); // charms, affixes (statuses are added by ApplyStatusAction)
 DamagePreview preview = combat.PreviewDamage(combat.Enemy); // changes nothing
+
+// Live numbers for tooltips; change nothing. Damage is before block, after every modifier on both sides.
+int damage = combat.PreviewDamageDealt(combat.Player, combat.Enemy, 6, DamageKind.Attack, TileColour.Red);
+int block = combat.PreviewBlockGained(combat.Player, 5);
 ```
 
 `Combatant` setters are `internal`. Nothing outside `Combat` should change a combatant.
@@ -125,7 +130,9 @@ and `ChangeCountdownAction`), so statuses such as stun and charms can change it.
 | `GetBlockGainedMultiplier(combat, amount)` | Owner's listeners | Frail |
 | `NegatesStatus(combat, status, stacks)` | Target's listeners | Artifact. True cancels the application; a status that does so loses 1 stack at once |
 | `ModifyBlockLost(combat, amount)` | Owner's listeners | Keep some block between turns |
-| `OnDamageDealt`, `OnBlockChanged`, `OnHealed`, `OnStatusChanged`, `OnTurnStarted`, `OnTurnEnded`, `OnSwapEnded`, `OnCountdownChanged`, `OnCombatantDied` | Every listener | Triggers. Check `Owner` |
+| `ModifyHealthLost(combat, damage, healthLost)` | Target's listeners | Cap the health a hit costs, after block (Damage Cap, Interrupt without overkill). Can only lower it. Skipped for hits on a dead enemy. Also runs for previews |
+| `ModifySwapsPerTurn(combat, swaps)` | Owner's listeners (the player) | Charms that give more swaps per turn. Read by `Combat.GetSwapsPerTurn` at each turn start |
+| `OnDamageDealt`, `OnBlockChanged`, `OnHealed`, `OnStatusChanged`, `OnTurnStarted`, `OnTurnEnded`, `OnSwapEnded`, `OnCountdownChanged`, `OnIntentChanged`, `OnCombatantDied` | Every listener | Triggers. Check `Owner` |
 
 **Order:** listeners owned by the event's target come first, then the opponent's. Within one side,
 statuses come first (in the order they were applied), then other listeners (in the order they were added).
@@ -232,11 +239,11 @@ either side's [damage preview](#damage-preview) just after the event (null for e
 | `DamageEvent` | `Damage`, `Source`, `Blocked`, `HealthLost`, `BlockAfter`, `HealthAfter` | Every hit, even a fully blocked one |
 | `BlockChangedEvent` | `OldBlock`, `NewBlock` | Block gained, or lost at turn start (block absorbed by a hit is on `DamageEvent`) |
 | `HealedEvent` | `Amount`, `HealthAfter` | Health restored (only when more than 0) |
-| `StatusChangedEvent` | `Status`, `OldStacks`, `NewStacks`, `WasApplied`, `WasRemoved` | Stacks changed |
+| `StatusChangedEvent` | `Status`, `OldStacks`, `NewStacks`, `WasApplied`, `WasRemoved`, `IsReaction` | Stacks changed. A status whose `StatusEffect.StaysAtZeroStacks` is true reaches 0 without `WasRemoved` (and comes back without `WasApplied`); the status row keeps its icon at "0". `IsReaction` (from `ApplyStatusAction`'s `isReaction`) marks changes that only follow from another event, e.g. Interrupt counting down |
 | `TurnStartedEvent` | – | `StartTurn`, before block loss |
 | `TurnEndedEvent` | – | `EndTurn`, before turn-end triggers |
 | `CountdownChangedEvent` | `OldCountdown`, `NewCountdown` | Intent countdown ticked, delayed or set |
-| `IntentChangedEvent` | `Intent` | A new intent was picked. Logged by `Encounter`, so listeners don't get it |
+| `IntentChangedEvent` | `OldIntent`, `Intent`, `Interrupted` | The enemy's intent was set (`SetIntentAction`) or interrupted (`InterruptIntentAction`). Listeners get `OnIntentChanged` |
 | `CombatantDiedEvent` | – | Health reached 0 |
 
 ## Views
@@ -245,7 +252,8 @@ either side's [damage preview](#damage-preview) just after the event (null for e
   bar, health number and block, status row). `Bind(combatant, preview)` copies
   the current state, and `Apply(event)` updates from events about its combatant (and the damage preview from
   any event), so the display follows playback rather than live state.
-- `CombatantView.intentText` (enemy only) shows the intent and countdown, e.g. "Attack 6 in 3".
+- `CombatantView.intentView` (enemy only) shows the intent as one icon and number per action; see
+  [Encounter › Intent display](Encounter.md#intent-display).
 - **Hit sounds** (optional `SoundProfileSO`s on `CombatantView`, played through `SFXManager` when a
   `DamageEvent` is shown, so for tile damage when its projectile lands). Each stands for one thing that
   happened, so one hit can play two:
@@ -276,9 +284,9 @@ either side's [damage preview](#damage-preview) just after the event (null for e
 - **Projectiles.** Every change played with an origin (i.e. from a tile) flies from the tile to the affected
   combatant's `HitPoint` in a [projectile style](#projectile-styles): the firing effect's own `Projectile`,
   else `EncounterView.defaultProjectile`. The change is shown when it lands. The event's `Target` picks the side.
-  - Flies: `DamageEvent`, `BlockChangedEvent`, `HealedEvent`, `StatusChangedEvent`, `CountdownChangedEvent`
+  - Flies: `DamageEvent`, `BlockChangedEvent`, `HealedEvent`, `StatusChangedEvent` (unless `IsReaction`), `CountdownChangedEvent`
     (see `EncounterView.FliesToTarget`). A new event type that should fly goes in that list.
-  - Doesn't fly: `CombatantDiedEvent`, `TurnStartedEvent`, `IntentChangedEvent`. They wait in the queue.
+  - Doesn't fly: `CombatantDiedEvent`, `TurnStartedEvent`, `IntentChangedEvent`, reaction `StatusChangedEvent`s. They wait in the queue.
   - Colour: the tile's shape colour, as drawn on the board (`ProjectileStyleSO.tintWithTileColour`, default on).
     The colour shows the tile; the style shows the effect.
   - One projectile per event, so a tile with two effects sends two, each in its own effect's style, and a
@@ -473,6 +481,9 @@ The root's size and scale set the space each icon takes. Its anchors, pivot and 
 - **Animation:** icons pop in, pulse when the count changes (so a poison tick pulses as it loses a stack)
   and shrink out at 0. Whatever is active at `Bind` appears without animating.
 - **Timing:** icons change when the `EncounterView` queue shows the event, not when the rules resolve.
+- **Tooltip:** hovering an icon shows the status's [tooltip](Tooltips.md) card (name, Buff or Debuff, icon,
+  `StatusDataSO.description`). The view adds a `TooltipTrigger` to itself unless the prefab has one; `iconImage`
+  must be a raycast target.
 
 Icons hang from the row rect's top centre, so move that rect to move them. On `StatusRowView`:
 

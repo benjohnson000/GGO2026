@@ -27,5 +27,19 @@ namespace ggo2026
             Combatant combatant = target == TileEffectTarget.Owner ? context.Owner : context.Opponent;
             return new ApplyStatusAction(combatant, status, stacks);
         }
+
+        // Stacks have no modifiers (Artifact cancels an application rather than changing it), so they are shown as set.
+        public override void Describe(EffectDescriber describer)
+        {
+            if (status == null || stacks == 0) return;
+
+            string name = status.DisplayName;
+            int count = Mathf.Abs(stacks);
+            bool onOwner = target == TileEffectTarget.Owner;
+            if (stacks > 0) describer.AddLine(onOwner ? $"Gain {count} {name}." : $"Apply {count} {name}.");
+            else describer.AddLine(onOwner ? $"Lose {count} {name}." : $"Remove {count} {name} from the enemy.");
+
+            describer.AddKeyword(status);
+        }
     }
 }

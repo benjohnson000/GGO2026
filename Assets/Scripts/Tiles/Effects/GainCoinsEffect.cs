@@ -19,5 +19,10 @@ namespace ggo2026
             if (context.Coins == null || amount <= 0) return null;
             return new CoinsGainedEvent(this, context.Tile, context.Cell, amount);
         }
+
+        public override void Describe(EffectDescriber describer)
+        {
+            describer.AddLine(amount == 1 ? "Gain 1 coin." : $"Gain {amount} coins.");
+        }
     }
 }
