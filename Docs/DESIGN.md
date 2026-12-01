@@ -11,7 +11,22 @@ This document records decisions made so far. Anything under **Open Questions** i
 1. Enter an encounter with a grid filled from the player's deck.
 2. Swap adjacent tiles to make matches. Matched tiles trigger their effects.
 3. Win the encounter, then choose a reward that changes the deck.
-4. Move on to the next encounter.
+4. Pick events between encounters (see [Events](#events)).
+5. Move on to the next encounter.
+
+## Events
+
+Decided: after each encounter's rewards, the Events scene opens.
+
+- Decided (jam scope): the only events are **Rest** and **Shop**. Both are shown at once, and the player can do
+  each once, in any order. **Rest is only shown while the player is below max health.**
+- Once both are done (or Rest isn't offered), a **Fight** card appears on its own and starts the next encounter.
+- **Rest:** heal a percentage of max health.
+- **Shop:** random items for coins. Each item (a `ShopItemSO`) is a tile or a charm with a price. Charms the
+  player already has are not sold. Leaving the shop uses it up, even if nothing was bought.
+- Cut for the jam (built, but not in the pool): **Purge** (pick up to X tiles to remove), **Recolor** (pick a
+  colour, then up to 5 tiles to turn that colour) and **Treasure** (a free charm the player doesn't have).
+  The earlier plan was to pick one of 2 random events, twice, before the fight.
 
 ## Tiles
 
@@ -130,6 +145,7 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 - **Invalid swaps:** a swap that makes no match animates back and does not count as a turn. Exception: swapping a colour bomb is always valid.
 - **Matches:** 3 or more tiles of the same colour in a row or column, or a 2x2 square of one colour. Runs and squares that share a tile (L, T and block shapes) count as one match group.
 - **Resolving:** matched tiles are destroyed and return to the pool, tiles fall down, and empty cells are refilled from the pool. This repeats until no matches remain. Each repeat is a cascade.
+- **Swap hint:** as in Candy Crush, if the player goes a while without making a move, one valid swap is shown by highlighting every tile it would match. The hint always shows the move that clears the most tiles (ties picked at random). A colour bomb swap counts every tile it would destroy, and those tiles are highlighted too.
 
 ### Combo tiles
 
@@ -158,6 +174,7 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 - Each encounter is a fight against **one enemy at a time**.
 - Both the player and the enemy have a **health pool**. Tile effects chip away at the enemy's health. Losing all player health ends the run.
 - Turn-based: time is measured in player swaps, so cascades never cost time.
+- Decided: **a run is 5 encounters**, one per level (1–5), in order. Each level has a group of enemies; each encounter is a random enemy from its level's group.
 
 ### Health, block and statuses
 
@@ -271,7 +288,7 @@ Enemy powers (mostly on enemies, adapted to match-3):
 ### Earning charms
 
 - Decided: charms are earned from several sources: enemy rewards, shops, treasure events, and possibly others.
-  Shops and treasure events are not built yet.
+  Shops and treasure events are built (see [Events](#events)).
 - Still open: whether there is a charm limit, and whether the same charm can be held twice (the code allows it for now).
 
 ### Example charms
@@ -312,7 +329,8 @@ Enemy powers (mostly on enemies, adapted to match-3):
   later other sources.
 - Coins carry over between encounters.
 - Coins from tiles fly from the tile to the coin counter in the top bar.
-- Still open: what coins are spent on (shop, rewards) and how much each source gives.
+- Decided: coins are spent in the shop event (see [Events](#events)).
+- Still open: whether coins are spent anywhere else, and how much each source gives.
 
 ## Open Questions
 
@@ -322,12 +340,12 @@ Enemy powers (mostly on enemies, adapted to match-3):
 - What boss phases change, given that board-shifting enemy actions are out of scope.
 - Enemy roster and affix list for the jam.
 - Whether there is a charm limit, and whether duplicate charms are allowed. (How charms are earned is decided; see Earning charms.)
-- What effects does the reward screen offer, and how does the player remove tiles?
+- What effects does the reward screen offer? (Tiles are removed with the Purge event; see [Events](#events).)
 - Effect trigger order within a match and how cascades interact with match effects. (The order along a line clear is decided; see Combo tiles.) (Passive timing is decided; see Match and passive effects.)
 - Player-facing name for match effects: "Activated" or "Match". "Match effect" is used in this doc for now.
 - Shift mechanics beyond the basic swap (the theme): special tiles, abilities, or other ways to rearrange the board.
 - Combo tiles: effects for the square, T/L and 5-line combos; combo + combo swaps; whether tiles destroyed by a combo trigger their match effects.
-- Run structure: map or linear progression, number of encounters, boss.
+- Run structure: map or linear progression, boss, what happens after the last encounter. (Between encounters is decided; see [Events](#events). The number of encounters is decided; see [Encounters](#encounters).)
 - Platform (WebGL?). Input is settled as drag-to-swap; see Swapping and resolving.
 - Art direction. Decided: placeholder coloured shapes are used for now.
 - Tile visuals: does the icon or the shape identify the effect, and what do the others (icon, pattern) communicate?

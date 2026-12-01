@@ -45,6 +45,17 @@ namespace ggo2026
         }
 
         /// <summary>
+        /// Gives the player <paramref name="amount"/> coins, at any time in the fight (on the enemy's turn too). Queues a
+        /// <see cref="CharmCoinsAction"/>: the coins go in the purse as it resolves, and the counter flies them in from
+        /// this charm's icon in <paramref name="style"/> (null: the counter's default) when its event is shown. Does
+        /// nothing for 0 or less, or without a purse (<see cref="CharmContext.Coins"/>). Never call it from a modifier.
+        /// </summary>
+        protected void GainCoins(Combat combat, int amount, ProjectileStyleSO style = null)
+        {
+            if (amount > 0) combat.Enqueue(new CharmCoinsAction(this, amount, style));
+        }
+
+        /// <summary>
         /// Asks the board to fire <paramref name="effect"/> (e.g. a <see cref="LaserEffect"/>) as if from this charm. The
         /// board fires it once the tile effects it is resolving have fired, before tiles fall, and the view sends its
         /// projectiles from the charm's icon, tinted <paramref name="colour"/>. The effect has no tile

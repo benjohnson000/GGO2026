@@ -89,7 +89,7 @@ e.g. playing the Game scene without the UI scene.
 
 | Type | Kind | Role |
 |---|---|---|
-| `Deck` | Plain C# | One `TileDataSO` per copy. `Tiles`, `Count`, `Add(data, count)` (validates colour), `AddTo(pool)` (fresh `Tile`s), `Changed` event |
+| `Deck` | Plain C# | One `TileDataSO` per copy. `Tiles`, `Count`, `Add(data, count)` (validates colour), `RemoveAt(indices)`, `Replace(index, data)` (e.g. a recoloured copy), `AddTo(pool)` (fresh `Tile`s), `Changed` event (any change), `Removed(count)` event |
 | `PlayerDeck` | `Singleton` in the UI scene | Owns the run's `Deck`, seeded from its `startingDeck` on Awake. The UI scene stays loaded, so the deck survives fight reloads |
 | `DeckScreen` | `Singleton` in the UI scene | `ShowAdded(data, count, origin)` flies added tiles to the deck icon (see below). The deck menu: one `TileCountView` per different tile, with its count, sorted by colour then name. Toggled by the top bar's Deck button, whose text shows the deck size |
 | `TileCountView` | MonoBehaviour (`Board/View/`) | On the `TileView` prefab: a `TileImage` and a count badge (`countFormat` `x{0}`, optional `hideSingleCount`). Hovering the tile shows its [tooltip](Tooltips.md#tiles) through the `TileImage` |
@@ -97,7 +97,10 @@ e.g. playing the Game scene without the UI scene.
 - The deck holds definitions, not `Tile`s: each fight's `BoardView.Start` calls `deck.AddTo(pool)`, so fillers,
   combos and board state never carry over.
 - Tiles are added by the [tile choice reward](Rewards.md#tile-offers) when an offer is picked: the reward tile ×
-  count and the plain tiles × plain count.
+  count and the plain tiles × plain count, and by buying tiles in the [shop](Events.md#events).
+- The [Purge and Recolor events](Events.md#events) remove copies (`RemoveAt`) and replace them with recoloured
+  copies (`Replace` with `TileDataSO.CreateRecoloured(colour)`, a runtime copy of the asset in the new colour).
+  Removals lower the deck count at once (`DeckScreen` listens to `Removed`).
 - `DeckScreen` rebuilds its grid when opened and whenever the deck changes while it is open.
 - **Deck count follows playback**, like [coins](Coins.md#coinsview): the number on the Deck button is
   `shownCount`, not `Deck.Count`. Whoever adds tiles calls `DeckScreen.ShowAdded(data, count, origin)`, which
@@ -110,8 +113,8 @@ e.g. playing the Game scene without the UI scene.
   [Utilities](Utilities.md#menu-panels)).
 - With **Hides Panels Below** on its `MenuPanel`, opening the deck menu slides out any screen already open (the
   reward list or tile choice) and closing it slides that screen back in.
-- No run reset yet: losing reloads the fight with the same deck. Removing tiles and saving the deck between
-  sessions aren't built.
+- No run reset yet: losing reloads the fight with the same deck. Saving the deck between sessions isn't built
+  (recoloured copies would need saving as original + colour).
 
 ### Scene setup (UI scene)
 
@@ -124,7 +127,9 @@ e.g. playing the Game scene without the UI scene.
    - `layoutRoot`: `DeckMenu › panel › LayoutRoot`
    - `itemPrefab`: `TileView`
    - `toggleButton`: the Deck button
-   - `closeButton`: optional, a button inside the menu
+   - `closeButton`: optional, a button inside the menu. To slide it in on its own after the menu, add a
+     [`MenuPanel`](Utilities.md#menu-panels) to the button with **Is Menu** off and a **Show Delay** (e.g.
+     0.25 s): `Open` resets and shows it after the panel, `Close` slides it out with the panel
    - `deckCountText`: optional, the Deck button's text; shows the number of tiles in the deck (`deckCountFormat`,
      default `{0}`) and updates as tiles land
    - Flying tiles: `flyTarget` (the deck icon; defaults to the toggle button), `tileProjectile` (a

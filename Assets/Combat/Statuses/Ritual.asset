@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Ritual
   m_EditorClassIdentifier: ggo2026::ggo2026.RitualStatusSO
   displayName: Ritual
-  icon: {fileID: -1590389385, guid: 772c731695356654bb3255554ec94552, type: 3}
+  icon: {fileID: -2104965339, guid: 772c731695356654bb3255554ec94552, type: 3}
   colour: {r: 0.38431376, g: 0.67058825, b: 0.8313726, a: 1}
   overrideBarColour: 0
   barColour: {r: 1, g: 1, b: 1, a: 1}

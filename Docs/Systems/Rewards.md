@@ -102,10 +102,17 @@ Without a `RewardScreen` (UI scene not loaded) a warning is logged and the fight
    Skip. Rows and cards are removed once their panel has slid out. Leave `RewardsList`'s **Close Button** empty
    so Escape can't skip the rewards. `Pick3Reward`'s Skip only goes back to the list (the reward stays), so it
    can be its Close Button if Escape should back out of the tile choice.
+10. To slide the Skip buttons in on their own after their panel, add a `MenuPanel` to each button object (the
+    reward list's `continueButton` and `Pick3Reward`'s `skipButton`), with **Is Menu** off and a **Show Delay**
+    (e.g. 0.25 s). Keep each button a child of its panel, so it hides with it when the tile choice or deck menu
+    covers the panel. Each screen finds the button's `MenuPanel` itself: on `Show` it resets the button, shows
+    the panel, then shows the button, which waits out of view for its delay and slides up; on close it slides
+    out with the panel. When a covered panel comes back, its button comes with it, with no delay.
 
 ## Not built yet
 
 - Plain tiles of the deck's least common colour (instead of a random one), now that a run deck exists.
 - Tile names or effect descriptions on the cards.
-- Charm rewards (a `Reward` that calls `PlayerCharms.Add`; see [Charms](Charms.md)), a next fight after the Events scene, and a reward pool or rarity
-  tiers (see DESIGN.md › Open Questions).
+- Charm rewards (a `Reward` that calls `PlayerCharms.Add`; see [Charms](Charms.md)), and a reward pool or rarity
+  tiers (see DESIGN.md › Open Questions). The Events scene that follows is in [Events](Events.md); its Fight event
+  starts the next fight.

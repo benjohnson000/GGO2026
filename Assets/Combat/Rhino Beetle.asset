@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19812434ab29fac40953d3c1eda46696, type: 3}
+  m_Name: Rhino Beetle
+  m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
+  displayName: Rhino Beetle
+  maxHealth: 30
+  swapsPerTurn: 4
+  startingStatuses: []
+  poses:
+    idle: {fileID: 558554983, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attack: {fileID: 1213823150, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    hurt: {fileID: 1501290636, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    defeated: {fileID: -925003222, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attackDuration: 0.4
+    hurtDuration: 0.4
+  intents:
+  - label: Small Attack
+    actions:
+    - action: {fileID: 11400000, guid: e75ca68cf80352343a58d780e211d068, type: 2}
+      amount: 5
+      hits: 1
+  startupIntents: []
+  interruptIntents: []
+  randomIntents:
+  - intent:
+      label: Small Attack
+    weight: 0
+  rewards:
+  - rid: 6786465078062088270
+  references:
+    version: 2
+    RefIds:
+    - rid: 6786465078062088270
+      type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
+      data:
+        min: 75
+        max: 100
+        icon: {fileID: 0}

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0a8d3b4ad13c7c4db4eeeca2afa1f04, type: 3}
+  m_Name: Shop
+  m_EditorClassIdentifier: ggo2026::ggo2026.ShopEventSO
+  displayName: 
+  icon: {fileID: 1214011066774779366, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
+  colour: {r: 0.5019608, g: 0.16078432, b: 0.32941177, a: 1}
+  description: 
+  items:
+  - {fileID: 11400000, guid: 87519652235c33649a08fb4a69a817ba, type: 2}
+  - {fileID: 11400000, guid: 40ee187877d6ec54287d656c5f1eea5d, type: 2}
+  tileCount: 4
+  charmCount: 4

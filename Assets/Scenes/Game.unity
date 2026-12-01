@@ -5531,7 +5531,7 @@ MonoBehaviour:
   victoryRoot: {fileID: 0}
   rewardDelay: 0.75
   globalRewards: {fileID: 11400000, guid: 834d8945d6301ed4585bb236176777bf, type: 2}
-  afterRewardsScene: Game
+  afterRewardsScene: Events
   defeatRoot: {fileID: 0}
   defaultProjectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}
   debugAmount: 5

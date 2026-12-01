@@ -6,7 +6,7 @@
 | Type | Role |
 |---|---|
 | `BoardView` | `StateMachine<EBoardState>`. Builds the board in `Start`, handles input, plays events. |
-| `BoardIdleState` | Accepting input. Empty state; `BoardView` checks for it. |
+| `BoardIdleState` | Accepting input; `BoardView` checks for it. Ticks the [swap hint](#swap-hint) and clears it on enter and exit. |
 | `BoardAnimatingState` | Runs `BoardView.PlayEvents` as a coroutine, then returns to Idle. |
 | `TileView` | One tile's sprite(s). Built entirely in code — no prefab. |
 | `LineBlast` | Prefab component: one arm of a striped tile's blast. See [Line blast](#line-blast). Lasers and colour bombs use a `DamageProjectile` instead; see [Laser and colour bomb projectiles](#laser-and-colour-bomb-projectiles). |
@@ -63,6 +63,30 @@ beside the cell's world bounds. Only while the board is idle and no `MenuPanel` 
 cleared on press (it shows again on release), when playback starts (tiles are about to move) and on disable.
 `BoardIdleState.Enter` calls `UpdateHover`, so a pointer resting on a tile through an animation gets its tooltip
 once the board settles.
+
+### Swap hint
+
+Like Candy Crush, a player who waits too long is shown a move. `BoardIdleState.Update` calls
+`BoardView.UpdateHint`:
+
+- It counts idle time while input is accepted (`CanAcceptInput`, no drag). Any press, a menu opening, the
+  fight ending or the board leaving Idle calls `ClearHint`, which puts the hinted tiles back at rest and
+  restarts the count.
+- After `hintDelay` seconds it calls `Board.FindSwapHints` once and shows the hint that would clear the most
+  tiles (`PickBiggestHint`), picking at random among ties (`UnityEngine.Random`, so the board's seeded rng is
+  untouched). A colour bomb swap counts (and highlights) every tile it would destroy, so it wins whenever it
+  clears more than the biggest match. The board can't change while idle, so the
+  hint stays valid until the next move.
+- Every tile the swap would clear pulses in scale (up to `hintPulseScale`, one cycle per
+  `hintPulsePeriod`), and the swapped tile(s) among them lean toward the swap by up to `hintNudge` cells.
+  For a colour bomb, both swapped tiles pulse and lean toward each other.
+- With `hintFlash` on, the hinted tiles also flash white at the top of each pulse, for `hintFlashDuration`
+  centred on the peak (`TileView.SetFlash` blends every layer's tint toward white; `TileView` caches the
+  resting tints when it is built). Tiles with a custom sprite are already tinted white, so they don't flash.
+- After `hintDuration` seconds, rounded up to whole pulses so tiles end at rest, `ClearHint` stops the hint
+  and the `hintDelay` wait starts over. The next hint is picked again, so among equally big moves it may be a different one.
+- The pulse sets `localScale` and `localPosition` directly, which is safe because no animation runs while
+  idle.
 
 ## Event playback
 
@@ -247,6 +271,13 @@ shape, so the shape can stay the pattern's mask without the pattern spilling int
 | Explosion | `explosionSprite` | – | White circle drawn when a bomb explodes. No visual when unassigned |
 | | `explosionDuration` | 0.25 s | Time to grow to full size and fade out |
 | Laser | `defaultLaserProjectile` | – | `ProjectileStyleSO` for laser effects with no `Projectile` of their own. Its `duration` sets when targets pop. With no style there is no visual and targets pop as soon as the laser fires |
+| Swap Hint | `hintDelay` | 5 s | Idle time with no move before a hint shows. 0 = no hints |
+| | `hintPulsePeriod` | 0.8 s | One pulse of the hinted tiles |
+| | `hintPulseScale` | 0.12 | Extra size at the top of a pulse, as a fraction of the tile |
+| | `hintNudge` | 0.12 | How far the swapped tile(s) lean toward the swap, in cells |
+| | `hintDuration` | 4 s | How long a hint plays before stopping and waiting `hintDelay` again, rounded up to whole pulses. 0 = until the next move |
+| | `hintFlash` | on | Flash hinted tiles white at the top of each pulse |
+| | `hintFlashDuration` | 0.2 s | Length of each flash |
 | Input | `dragThreshold` | 0.35 | Fraction of a cell to drag before swapping |
 
 ## PaletteSO

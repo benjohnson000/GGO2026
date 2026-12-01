@@ -41,6 +41,10 @@ namespace benjohnson
         [Tooltip("Seconds to slide in or out. 0 shows and hides instantly.")]
         [SerializeField] private float duration = 0.35f;
 
+        [Min(0f)]
+        [Tooltip("Seconds to wait out of view before sliding in, e.g. on a button that should follow its panel in. Hiding isn't delayed.")]
+        [SerializeField] private float showDelay;
+
         [Tooltip("Progress over time (0 to 1) when sliding in. The default eases out.")]
         [SerializeField] private AnimationCurve showCurve = new AnimationCurve(new Keyframe(0f, 0f, 0f, 2f), new Keyframe(1f, 1f, 0f, 0f));
 
@@ -104,6 +108,9 @@ namespace benjohnson
         private bool hasShownPosition;
         private Coroutine slide;
         private Action pendingHidden;
+
+        // MenuPanels above this one, whose slides this one cancels out so it only moves its own way.
+        private readonly List<MenuPanel> parentPanels = new List<MenuPanel>();
 
         // Panels this one hid on showing (Hides Panels Below), shown again when it hides; and the panel hiding this one.
         private readonly List<MenuPanel> covered = new List<MenuPanel>();
@@ -207,13 +214,16 @@ namespace benjohnson
             gameObject.SetActive(true);
             BringToFront(); // OnEnable doesn't run when reversing a hide in progress.
 
-            if (!wasVisible) rect.anchoredPosition = HiddenPosition();
-            if (duration <= 0f || !isActiveAndEnabled)
+            RefreshParentPanels();
+            if (!wasVisible) rect.anchoredPosition = HiddenPosition() - ParentOffset();
+            // Reversing a hide slides straight back; only a show from hidden waits.
+            float delay = wasVisible ? 0f : showDelay;
+            if ((duration <= 0f && delay <= 0f) || !isActiveAndEnabled)
             {
                 Finish(true);
                 return;
             }
-            Animate(shownPosition, showCurve, true);
+            Animate(shownPosition, showCurve, true, delay);
         }
 
         /// <summary>
@@ -241,6 +251,7 @@ namespace benjohnson
             pendingHidden = onHidden;
             RemoveFromStack(); // The panel below takes clicks again as this one starts sliding out.
             RestoreCovered();
+            RefreshParentPanels();
             if (duration <= 0f || !isActiveAndEnabled)
             {
                 Finish(false);
@@ -305,20 +316,24 @@ namespace benjohnson
             }
         }
 
-        /// <summary>The anchored position that puts the whole panel just past the <see cref="SlideFrom"/> edge of the root canvas.</summary>
+        /// <summary>
+        /// The anchored position that puts the whole panel just past the <see cref="SlideFrom"/> edge of the root
+        /// canvas, as if every <see cref="MenuPanel"/> above it were at rest (subtract <see cref="ParentOffset"/> to place it).
+        /// </summary>
         private Vector2 HiddenPosition()
         {
             Canvas canvas = GetComponentInParent<Canvas>(true);
             RectTransform parent = rect.parent as RectTransform;
             if (canvas == null || parent == null) return shownPosition;
 
-            // The canvas bounds in the parent's space.
+            // The canvas bounds in the parent's space, with the parent panels at rest.
             RectTransform root = (RectTransform)canvas.rootCanvas.transform;
             root.GetWorldCorners(Corners);
-            Vector3 a = parent.InverseTransformPoint(Corners[0]);
-            Vector3 b = parent.InverseTransformPoint(Corners[2]);
-            Vector2 canvasMin = Vector2.Min(a, b);
-            Vector2 canvasMax = Vector2.Max(a, b);
+            Vector2 a = parent.InverseTransformPoint(Corners[0]);
+            Vector2 b = parent.InverseTransformPoint(Corners[2]);
+            Vector2 offset = ParentOffset();
+            Vector2 canvasMin = Vector2.Min(a, b) + offset;
+            Vector2 canvasMax = Vector2.Max(a, b) + offset;
 
             // The panel's bounds when shown, in the parent's space (it may be mid-slide right now).
             Vector2 shownLocal = (Vector2)rect.localPosition + (shownPosition - rect.anchoredPosition);
@@ -340,26 +355,80 @@ namespace benjohnson
             }
         }
 
-        private void Animate(Vector2 target, AnimationCurve curve, bool showing)
+        private void Animate(Vector2 target, AnimationCurve curve, bool showing, float delay = 0f)
         {
             StopAnimation();
             group.blocksRaycasts = false;
-            slide = StartCoroutine(Slide(rect.anchoredPosition, target, curve, showing));
+            // Positions in the slide are as if the parent panels were at rest; ParentOffset is taken off each frame.
+            slide = StartCoroutine(Slide(rect.anchoredPosition + ParentOffset(), target, curve, showing, delay));
         }
 
-        private IEnumerator Slide(Vector2 from, Vector2 to, AnimationCurve curve, bool showing)
+        private IEnumerator Slide(Vector2 from, Vector2 to, AnimationCurve curve, bool showing, float delay)
         {
+            if (delay > 0f)
+            {
+                // Kept just out of view while waiting, also if a parent panel is still sliding, and starts from there.
+                float waited = 0f;
+                while (waited < delay)
+                {
+                    rect.anchoredPosition = HiddenPosition() - ParentOffset();
+                    yield return null;
+                    waited += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+                }
+                from = HiddenPosition();
+            }
+
             float elapsed = 0f;
             while (elapsed < duration)
             {
                 yield return null;
                 elapsed += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
                 float t = curve != null ? curve.Evaluate(Mathf.Clamp01(elapsed / duration)) : elapsed / duration;
-                rect.anchoredPosition = Vector2.LerpUnclamped(from, to, t);
+                rect.anchoredPosition = Vector2.LerpUnclamped(from, to, t) - ParentOffset();
+            }
+
+            // Arrived before a parent panel: held still until it arrives too, so it doesn't then ride along with it.
+            while (showing && ParentAnimating())
+            {
+                rect.anchoredPosition = to - ParentOffset();
+                yield return null;
             }
 
             slide = null;
             Finish(showing);
+        }
+
+        private void RefreshParentPanels()
+        {
+            parentPanels.Clear();
+            if (transform.parent != null) transform.parent.GetComponentsInParent(true, parentPanels);
+        }
+
+        /// <summary>
+        /// How far the <see cref="MenuPanel"/>s above this one are from where they rest, in this panel's parent's
+        /// space. Taking it off keeps this panel's slide in its own direction while they slide too.
+        /// </summary>
+        private Vector2 ParentOffset()
+        {
+            Transform parent = rect.parent;
+            if (parent == null || parentPanels.Count == 0) return Vector2.zero;
+
+            Vector3 world = Vector3.zero;
+            foreach (MenuPanel panel in parentPanels)
+            {
+                if (panel == null || !panel.hasShownPosition || panel.rect.parent == null) continue;
+                world += panel.rect.parent.TransformVector(panel.rect.anchoredPosition - panel.shownPosition);
+            }
+            return parent.InverseTransformVector(world);
+        }
+
+        private bool ParentAnimating()
+        {
+            foreach (MenuPanel panel in parentPanels)
+            {
+                if (panel != null && panel.IsAnimating) return true;
+            }
+            return false;
         }
 
         private void Finish(bool showing)

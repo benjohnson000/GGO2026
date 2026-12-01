@@ -427,6 +427,19 @@ namespace ggo2026
             Log(new CharmCounterChangedEvent(charm, value));
         }
 
+        /// <summary>Adds a charm's coins to the run's purse and logs them, so the counter shows them as the event is shown.</summary>
+        internal void ResolveCharmCoins(CharmCoinsAction action)
+        {
+            Charm charm = action.Charm;
+            if (charm == null || action.Amount <= 0 || !IsInFight(charm.Owner)) return;
+
+            CoinPurse purse = charm.Context?.Coins;
+            if (purse == null) return;
+
+            purse.Gain(action.Amount);
+            Log(new CharmCoinsGainedEvent(charm, action.Amount, action.Style));
+        }
+
         internal void ResolveCountdown(Combatant target, int newCountdown)
         {
             if (!IsInFight(target) || target.IsDead) return;

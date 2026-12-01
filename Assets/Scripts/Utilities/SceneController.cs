@@ -19,6 +19,18 @@ namespace benjohnson
         private string currentEnvironmentScene;
         private bool transitioning;
 
+        /// <summary>
+        /// Raised with the scene's name once a new environment scene has loaded and the transition has finished
+        /// opening, i.e. when the player can first see it.
+        /// </summary>
+        public event System.Action<string> EnvironmentShown;
+
+        /// <summary>The loaded environment scene, or null while none is (e.g. mid-switch).</summary>
+        public string CurrentEnvironment => currentEnvironmentScene;
+
+        /// <summary>True while an environment change (close, switch, open) is running.</summary>
+        public bool IsTransitioning => transitioning;
+
         private void Start()
         {
             foreach (string utility in startupUtilityScenes)
@@ -82,6 +94,8 @@ namespace benjohnson
                 // Always release the lock, even if the transition or scene load fails
                 transitioning = false;
             }
+
+            if (currentEnvironmentScene == sceneName) EnvironmentShown?.Invoke(sceneName);
         }
 
         /// <summary>

@@ -28,7 +28,7 @@ namespace ggo2026
         [Tooltip("Opens the menu, or closes it when open, e.g. the top bar's Deck button.")]
         [SerializeField] private Button toggleButton;
 
-        [Tooltip("Optional. Closes the menu.")]
+        [Tooltip("Optional. Closes the menu. Give it a MenuPanel (Is Menu off, with a Show Delay) to slide it in after the panel.")]
         [SerializeField] private Button closeButton;
 
         [Tooltip("Optional. Shows how many tiles are in the deck, e.g. the Deck button's text.")]
@@ -77,6 +77,7 @@ namespace ggo2026
         private Transform pulseTransform;
         private Vector3 pulseRestScale;
         private Coroutine pulseRoutine;
+        private MenuPanel closeSlide;
 
         /// <summary>True while the menu is shown or sliding in.</summary>
         public bool IsOpen => MenuPanel.GetShown(panel);
@@ -101,6 +102,7 @@ namespace ggo2026
                 Debug.LogError($"{name}: Panel must be a child, not the DeckScreen object itself, or the menu can't reopen.", this);
             }
 
+            if (closeButton != null) closeButton.TryGetComponent(out closeSlide);
             if (panel != null) panel.SetActive(false);
         }
 
@@ -121,7 +123,11 @@ namespace ggo2026
         {
             if (toggleButton != null) toggleButton.onClick.RemoveListener(Toggle);
             if (closeButton != null) closeButton.onClick.RemoveListener(Close);
-            if (subscribedDeck != null) subscribedDeck.Changed -= OnDeckChanged;
+            if (subscribedDeck != null)
+            {
+                subscribedDeck.Changed -= OnDeckChanged;
+                subscribedDeck.Removed -= OnTilesRemoved;
+            }
             subscribedDeck = null;
             // A pulse cut short must not leave the icon enlarged.
             if (pulseTransform != null) pulseTransform.localScale = pulseRestScale;
@@ -221,11 +227,17 @@ namespace ggo2026
         public void Open()
         {
             Rebuild();
+            // Reset first, so the button slides in again after its delay even if it was left active. Skipped while
+            // open, where Open only brings the menu to the top.
+            bool wasOpen = IsOpen;
+            if (closeSlide != null && !wasOpen) closeSlide.HideImmediate();
             MenuPanel.SetShown(panel, true);
+            if (closeSlide != null) closeSlide.Show();
         }
 
         public void Close()
         {
+            if (closeSlide != null) closeSlide.Hide();
             MenuPanel.SetShown(panel, false);
         }
 
@@ -243,6 +255,7 @@ namespace ggo2026
 
             subscribedDeck = deck;
             subscribedDeck.Changed += OnDeckChanged;
+            subscribedDeck.Removed += OnTilesRemoved;
             shownCount = deck.Count;
             RefreshCount();
         }
@@ -256,6 +269,13 @@ namespace ggo2026
         {
             // The count is shown by whoever added the tiles (ShowAdded), when they land.
             if (IsOpen) Rebuild();
+        }
+
+        private void OnTilesRemoved(int count)
+        {
+            // Removals have nothing to wait for, like coins spent.
+            shownCount = Mathf.Max(0, shownCount - count);
+            RefreshCount();
         }
 
         private void RefreshCount()
@@ -300,7 +320,7 @@ namespace ggo2026
         }
 
         /// <summary>By colour (in <see cref="TileColourUtils.All"/> order, colourless last), then by name.</summary>
-        private static int CompareTiles(TileDataSO a, TileDataSO b)
+        public static int CompareTiles(TileDataSO a, TileDataSO b)
         {
             int byColour = ColourOrder(a.Colour).CompareTo(ColourOrder(b.Colour));
             if (byColour != 0) return byColour;

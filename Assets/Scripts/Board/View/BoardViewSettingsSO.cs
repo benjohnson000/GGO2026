@@ -108,6 +108,35 @@ namespace ggo2026
         [Tooltip("Optional. Played once per bomb explosion, as its circle bursts out.")]
         [SerializeField] private SoundProfileSO explosionSound;
 
+        [Header("Swap Hint")]
+        [Tooltip("Seconds the board must sit idle, with no swap made, before a move is hinted. 0 turns hints off.")]
+        [Min(0f)]
+        [SerializeField] private float hintDelay = 5f;
+
+        [Tooltip("Seconds for one pulse of the hinted tiles.")]
+        [Min(0.05f)]
+        [SerializeField] private float hintPulsePeriod = 0.8f;
+
+        [Tooltip("How much bigger hinted tiles grow at the top of a pulse, as a fraction of their size.")]
+        [Range(0f, 0.5f)]
+        [SerializeField] private float hintPulseScale = 0.12f;
+
+        [Tooltip("How far the tile(s) to swap lean toward their swap at the top of a pulse, as a fraction of a cell.")]
+        [Range(0f, 0.5f)]
+        [SerializeField] private float hintNudge = 0.12f;
+
+        [Tooltip("Seconds the hint plays before it stops and the idle wait starts over, rounded up to whole pulses so tiles " +
+                 "end at rest. 0 keeps it playing until the next move.")]
+        [Min(0f)]
+        [SerializeField] private float hintDuration = 4f;
+
+        [Tooltip("Flash the hinted tiles white at the top of each pulse.")]
+        [SerializeField] private bool hintFlash = true;
+
+        [Tooltip("Seconds each white flash lasts, centred on the top of the pulse.")]
+        [Min(0.01f)]
+        [SerializeField] private float hintFlashDuration = 0.2f;
+
         [Header("Input")]
         [Tooltip("How far the pointer must drag, as a fraction of a cell, before a swap triggers.")]
         [Range(0.05f, 1f)]
@@ -139,5 +168,12 @@ namespace ggo2026
         public Sprite ExplosionSprite => explosionSprite;
         public float ExplosionDuration => explosionDuration;
         public SoundProfileSO ExplosionSound => explosionSound;
+        public float HintDelay => hintDelay;
+        public float HintPulsePeriod => hintPulsePeriod;
+        public float HintPulseScale => hintPulseScale;
+        public float HintNudge => hintNudge;
+        public float HintDuration => hintDuration;
+        public bool HintFlash => hintFlash;
+        public float HintFlashDuration => hintFlashDuration;
     }
 }

@@ -44,6 +44,11 @@ namespace ggo2026
         private readonly List<Vector2Int> shuffleCells = new List<Vector2Int>();
         private readonly Dictionary<Tile, Vector2Int> shuffleOrigins = new Dictionary<Tile, Vector2Int>();
 
+        // For previewing swap-fired effects in hints: cells already in the hint (after the swap), and an rng of its own so
+        // hints never shift the board's random sequence.
+        private readonly HashSet<Vector2Int> hintCells = new HashSet<Vector2Int>();
+        private readonly System.Random hintRng = new System.Random();
+
         public int Width { get; }
         public int Height { get; }
 
@@ -158,6 +163,107 @@ namespace ggo2026
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// Replaces <paramref name="results"/> with every swap of two adjacent tiles that would be accepted, each with the
+        /// tiles it would clear. Leaves the board unchanged. Meant for hints while the board is stable.
+        /// </summary>
+        public void FindSwapHints(List<SwapHint> results)
+        {
+            results.Clear();
+            for (int x = 0; x < Width; x++)
+            {
+                for (int y = 0; y < Height; y++)
+                {
+                    Vector2Int cell = new Vector2Int(x, y);
+                    if (x + 1 < Width) TryAddSwapHint(cell, new Vector2Int(x + 1, y), results);
+                    if (y + 1 < Height) TryAddSwapHint(cell, new Vector2Int(x, y + 1), results);
+                }
+            }
+        }
+
+        private void TryAddSwapHint(Vector2Int a, Vector2Int b, List<SwapHint> results)
+        {
+            if (!SwapMakesMatch(a, b)) return;
+
+            Tile tileA = cells[a.x, a.y];
+            Tile tileB = cells[b.x, b.y];
+            SwapHint hint = new SwapHint(a, b);
+
+            // A swap-activated tile fires instead of matching (see Resolve): the swapped pair plus whatever it would destroy.
+            if (ActivatesOnSwap(tileA) || ActivatesOnSwap(tileB))
+            {
+                AddSwapActivationHint(hint, a, b);
+                results.Add(hint);
+                return;
+            }
+
+            SwapCells(a, b);
+            matchFinder.FindMatches(cells, matches);
+            SwapCells(a, b);
+
+            foreach (MatchGroup group in matches)
+            {
+                // Only the swap's own matches; any other match on the board isn't this move's doing.
+                if (!group.Contains(a) && !group.Contains(b)) continue;
+
+                for (int i = 0; i < group.Cells.Count; i++)
+                {
+                    // Group cells are after the swap; the two swapped tiles are still in each other's cell now.
+                    Vector2Int cell = group.Cells[i];
+                    Vector2Int current = cell == a ? b : cell == b ? a : cell;
+                    hint.Add(group.Tiles[i], current);
+                }
+            }
+            results.Add(hint);
+        }
+
+        /// <summary>
+        /// Fills a hint for a swap that fires a swap-activated tile (colour bomb): both swapped tiles and every tile their
+        /// swap-fired effects would target directly (not what those targets set off in turn). The effects are previewed by
+        /// running them with no fight, no coins and a throwaway rng: effects never change the board themselves, so this only
+        /// reads the targets they return.
+        /// </summary>
+        private void AddSwapActivationHint(SwapHint hint, Vector2Int a, Vector2Int b)
+        {
+            Tile tileA = cells[a.x, a.y];
+            Tile tileB = cells[b.x, b.y];
+            hint.Add(tileA, a);
+            hint.Add(tileB, b);
+            hintCells.Clear();
+            hintCells.Add(a);
+            hintCells.Add(b);
+
+            // Effects see the board after the swap, as when the swap really fires them.
+            SwapCells(a, b);
+            if (ActivatesOnSwap(tileA)) AddEffectTargets(hint, tileA, b, tileB, a, b);
+            if (ActivatesOnSwap(tileB)) AddEffectTargets(hint, tileB, a, tileA, a, b);
+            SwapCells(a, b);
+        }
+
+        /// <summary>
+        /// Adds the tiles <paramref name="tile"/>'s effects would target if fired from <paramref name="cell"/> by a swap with
+        /// <paramref name="partner"/>. Cells are mapped back to before the swap of <paramref name="a"/> and <paramref name="b"/>.
+        /// </summary>
+        private void AddEffectTargets(SwapHint hint, Tile tile, Vector2Int cell, Tile partner, Vector2Int a, Vector2Int b)
+        {
+            TileEffectContext context = new TileEffectContext(this, tile, cell, null, null, partner, null, null, hintRng);
+            IReadOnlyList<TileEffect> effects = tile.Effects;
+            for (int e = 0; e < effects.Count; e++)
+            {
+                if (effects[e] == null) continue;
+
+                TileEffectActivatedEvent preview = effects[e].Activate(context);
+                if (preview == null) continue;
+
+                foreach (Vector2Int target in preview.Targets)
+                {
+                    if (!IsInBounds(target) || cells[target.x, target.y] == null || !hintCells.Add(target)) continue;
+                    Vector2Int current = target == a ? b : target == b ? a : target;
+                    hint.Add(cells[target.x, target.y], current);
+                }
+            }
         }
 
         /// <summary>

@@ -8,6 +8,7 @@ and `Debug`, so it can be unit-tested without a scene.
 | `Board` | Owns the grid. Swaps, resolves matches/cascades, refills, reshuffles. |
 | `MatchFinder` | Finds runs of 3+ and 2x2 squares, and merges overlapping ones into groups. |
 | `MatchGroup` | One connected match: colour, cells, tiles, best `MatchShape` and default combo cell. |
+| `SwapHint` | A swap the board would accept and the tiles it would clear. See [Swap hints](#swap-hints). |
 | `MatchShape` | Plain, Square, Line4, Cross (T/L/+), Line5. |
 | `Combos/ComboRule`, `ComboTable` | Which combo tile each shape makes. See [Combos](#combos). What a tile does is its own `TileEffect` ([Tile effects](#tile-effects)). |
 | `BoardConfigSO` | Grid width/height, filler colours and combo rules. Encounter data later. |
@@ -26,6 +27,8 @@ Board board = new Board(width, height, pool, rng, comboTable); // comboTable opt
 List<BoardEvent> events = board.Fill();          // once, on an empty board
 List<BoardEvent> events = board.TrySwap(a, b);   // per player swap
 bool any = board.HasValidMove();
+board.FindSwapHints(hints);                      // every accepted swap + the tiles it would clear
+
 int turns = board.SwapCount;                     // accepted swaps only
 ```
 
@@ -110,6 +113,19 @@ Resolve (no swap, refill off): cascades without spawning, as above
 
 There is no gravity between triggers, so each tile is still where it was found. Damage keeps landing on the
 dead enemy and takes its health below 0 ([overkill](Combat.md#overkill)); block, heals and coins also apply.
+
+## Swap hints
+
+`FindSwapHints(results)` fills the list with one `SwapHint` per adjacent swap that `TrySwap` would accept
+(the same test as `HasValidMove`), without changing the board. Each hint has the two cells (`CellA`,
+`CellB`) and the `Tiles` the swap's own matches would clear, with their `Cells` **before** the swap
+(parallel lists). Matches elsewhere on the board are left out. For a swap that fires a swap-activated tile
+(colour bomb), `Tiles` is the swapped pair plus every tile its effects would target directly (e.g. every tile
+of the partner's colour, or the whole board for two bombs). These are found by previewing the effects:
+`Activate` runs on the swapped board with no `Combat`, no `Coins` and a hint-only rng, and only the returned
+`Targets` are read (effects never change the board themselves, so nothing happens). Chain reactions from those
+targets are not counted. It reuses the board's match buffers, so call it only between operations, not during one. `BoardView` uses it for the idle hint
+([Board View › Swap hint](BoardView.md#swap-hint)).
 
 ## Reshuffle
 
@@ -230,7 +246,10 @@ each entry; add, remove and reorder entries with the normal list controls.
 | `GainCoinsEffect` | `amount` (1) | Emits `CoinsGainedEvent`; the board adds the coins to `Board.Coins`, and the board view flies them to the coin counter once the tile has popped. Returns null without a purse. See [Coins](Coins.md). |
 
 The four combat effects derive from `CombatTileEffect`, which returns null outside a fight, otherwise
-queues the action from `CreateAction(context)` and returns a plain `TileEffectActivatedEvent`.
+queues the action from `CreateAction(context)` and returns a plain `TileEffectActivatedEvent`. A charm can also
+fire one straight into the fight, off the board, with `CreateCharmAction(combat, charm)`: it builds the action with
+no board or tile (so `CreateAction` must not need them) and tags a hit with the charm (`DamageInfo.SourceCharm`).
+See [Charms › Firing combat effects](Charms.md#firing-combat-effects).
 
 ### Adding an effect
 

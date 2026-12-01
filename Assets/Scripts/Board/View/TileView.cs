@@ -23,6 +23,10 @@ namespace ggo2026
 
         private static MaterialPropertyBlock propertyBlock;
 
+        // The tile's renderers (shape, pattern, icon) and their resting tints, for SetFlash.
+        private SpriteRenderer[] layers;
+        private Color[] layerColours;
+
         public Tile Tile { get; private set; }
 
         /// <summary>Creates a tile view under <paramref name="parent"/> at the given local position.</summary>
@@ -75,7 +79,24 @@ namespace ggo2026
         {
             TileView view = go.AddComponent<TileView>();
             view.Tile = tile;
+            // Every layer exists by now, so their resting tints can be kept for flashing.
+            view.layers = go.GetComponentsInChildren<SpriteRenderer>();
+            view.layerColours = new Color[view.layers.Length];
+            for (int i = 0; i < view.layers.Length; i++) view.layerColours[i] = view.layers[i].color;
             return view;
+        }
+
+        /// <summary>
+        /// Blends every layer's tint toward white: 0 = its normal colours, 1 = all white (keeping alpha). A tile drawn with
+        /// a custom sprite is already tinted white, so it doesn't change.
+        /// </summary>
+        public void SetFlash(float amount)
+        {
+            for (int i = 0; i < layers.Length; i++)
+            {
+                Color rest = layerColours[i];
+                layers[i].color = Color.Lerp(rest, new Color(1f, 1f, 1f, rest.a), amount);
+            }
         }
 
         /// <summary>Adds a child sprite layer so it inherits the tile's position and scale (pop, fall, swap).</summary>

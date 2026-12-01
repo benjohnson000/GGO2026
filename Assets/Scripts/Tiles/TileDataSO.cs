@@ -56,8 +56,18 @@ namespace ggo2026
         [Tooltip("What the tile does, fired in order when it is destroyed. Stored in this asset, so each tile keeps its own tuning values.")]
         [SerializeReference, Polymorphic] private List<TileEffect> effects = new List<TileEffect>();
 
+        // Runtime copies made by CreateRecoloured, one per original and colour, so every recoloured copy of a tile is the
+        // same asset (the deck menu groups by asset). Not saved; checked for null since they die with Play mode.
+        private static readonly Dictionary<(TileDataSO, TileColour), TileDataSO> Recoloured = new Dictionary<(TileDataSO, TileColour), TileDataSO>();
+
+        // The asset a runtime recoloured copy was made from; null on real assets.
+        private TileDataSO recolouredFrom;
+
         public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
         public TileColour Colour => colour;
+
+        /// <summary>The asset this tile was recoloured from (<see cref="CreateRecoloured"/>), or this tile itself.</summary>
+        public TileDataSO Original => recolouredFrom != null ? recolouredFrom : this;
 
         /// <summary>
         /// The tile's effects in firing order. Shared by every tile made from this asset.
@@ -72,6 +82,30 @@ namespace ggo2026
         public Sprite Shape => shape;
         public Sprite Pattern => pattern;
         public Sprite Icon => icon;
+
+        /// <summary>
+        /// This tile in <paramref name="newColour"/>: identical otherwise, and drawn from that colour's palette. Returns the
+        /// original asset when it already has that colour, else a runtime copy that only lasts this play session (shared
+        /// by every caller asking for the same tile and colour). Colourless tiles and None give back this tile unchanged.
+        /// </summary>
+        public TileDataSO CreateRecoloured(TileColour newColour)
+        {
+            if (colour == newColour) return this;
+            if (colour == TileColour.None || !TileColourUtils.IsMatchable(newColour)) return this;
+
+            TileDataSO original = Original;
+            if (original.colour == newColour) return original;
+
+            if (Recoloured.TryGetValue((original, newColour), out TileDataSO copy) && copy != null) return copy;
+
+            copy = Instantiate(original);
+            copy.name = original.name;
+            copy.colour = newColour;
+            copy.recolouredFrom = original;
+            copy.hideFlags = HideFlags.DontSave;
+            Recoloured[(original, newColour)] = copy;
+            return copy;
+        }
 
         public Color GetShapeColor(PaletteSO palette) => ResolveColor(shapeColorSource, shapeColor, colour, palette);
         public Color GetPatternColor(PaletteSO palette) => ResolveColor(patternColorSource, patternColor, colour, palette);

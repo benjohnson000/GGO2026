@@ -23,5 +23,20 @@ namespace ggo2026
 
         /// <summary>The action to queue, or null for none. <see cref="TileEffectContext.Combat"/> is never null here.</summary>
         protected abstract CombatAction CreateAction(TileEffectContext context);
+
+        /// <summary>
+        /// The action this effect does when <paramref name="charm"/> fires it straight into the fight, with no board or
+        /// tile (e.g. at the end of a turn), or null for none. The caller queues it. A hit it deals is tagged with the
+        /// charm (<see cref="DamageInfo.SourceCharm"/>), so it flies from the charm's icon.
+        /// </summary>
+        public CombatAction CreateCharmAction(Combat combat, CharmDataSO charm)
+        {
+            if (combat == null) return null;
+
+            TileEffectContext context = new TileEffectContext(null, null, default, null, null, null, combat, null, null);
+            CombatAction action = CreateAction(context);
+            if (action is DealDamageAction damage) damage.Damage.SourceCharm = charm;
+            return action;
+        }
     }
 }

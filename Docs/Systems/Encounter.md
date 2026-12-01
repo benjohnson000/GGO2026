@@ -9,6 +9,8 @@ swaps left are combat state, so statuses and charms can change them.
 |---|---|
 | `Encounter` | Plain C#. Owns the `Combat`, picks intents, counts the swaps in the player's turn, runs enemy turns. |
 | `EnemyDataSO` | A `CombatantDataSO` with a list of `EnemyIntent`s, the intent order (`startupIntents`, `interruptIntents`, `randomIntents`) and a list of `RewardSource`s offered after a win (default 10 coins; see [Rewards](Rewards.md)). `CreateIntentSchedule(rng)` builds the order for one fight; `CreateRewards(rng)` rolls the rewards. **Create › GGO2026 › Enemy**. |
+| `EncounterPoolSO` | The run's levels: one group of `EnemyDataSO`s per encounter, in order (default 5). `Pick(level, rng)` returns a random enemy of a level (equally likely, empty slots skipped); `PickRun(rng)` one per level. **Create › GGO2026 › Encounter Pool**. See [Run encounters](#run-encounters). |
+| `RunEncounters` | Singleton in the UI scene. Picks the run's enemies from its `pool` on `Awake` (`NewRun()` re-rolls), and tracks `Index`, `CurrentEnemy`, `IsComplete`; `CompleteEncounter()` moves on. |
 | `EnemyIntent` | Serializable: `label` and a list of `IntentActionEntry`s. |
 | `IntentSchedule` | Plain C#. One fight's intent order: `Next()` for each turn, `Interrupt()` when an Interrupt status runs out. On the enemy as `Combatant.IntentSchedule`. |
 | `IntentRef` | Serializable: an intent of the same enemy, by label. Drawn as a dropdown by `IntentRefDrawer` (`Editor/`). |
@@ -33,6 +35,20 @@ bool over = encounter.IsOver, won = encounter.PlayerWon;
 (actions without hits count as one), holding that hit's events and every reaction to them (e.g. Thorns), and
 one for each run of other events between them
 (per-swap triggers, the countdown, turn ends and starts, the next intent).
+
+## Run encounters
+
+A run is one encounter per level of the `EncounterPoolSO` (DESIGN.md › Encounters: 5). `RunEncounters` (UI scene,
+stays loaded) picks a random enemy from each level's group when it wakes, so the whole run is rolled up front.
+
+- `EncounterView.Awake` fights `RunEncounters.CurrentEnemy`. Without a `RunEncounters`, or with no enemy for this
+  encounter (empty level, run already complete), it uses its own `enemyData` as a fallback, so the Game scene can
+  still be played on its own.
+- After a win, `EncounterView` calls `CompleteEncounter()` when the reward screen closes, before loading the next
+  scene. A lost fight doesn't advance, so restarting it meets the same enemy.
+
+**Setup:** create an Encounter Pool asset and fill each level's `enemies`. In the UI scene, add `RunEncounters` to an
+object that stays active (e.g. next to `PlayerHealth`) and assign the pool.
 
 ## Turn flow
 
@@ -288,5 +304,5 @@ projectiles, so the new intent pops in after the hits land.
 ## Not built yet
 
 - The Stun status, enemy tiles, affixes, intent combos inside the random pool, and conditions (e.g. HP phases).
-- A next encounter after a win: the reward screen's Continue goes to the Events scene, which doesn't lead to
-  another fight yet.
+- The end of a run: after the last encounter is won, the next fight falls back to `EncounterView.enemyData`
+  (with a warning). A lost run doesn't re-roll the enemies either.

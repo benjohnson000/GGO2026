@@ -12,12 +12,14 @@ For what the game *is*, see [DESIGN.md](DESIGN.md). For coding conventions, see
 | `Assets/Scripts/Board/Events/` | `ggo2026` | `BoardEvent` subclasses the board emits | [Board](Systems/Board.md#board-events) |
 | `Assets/Scripts/Board/View/` | `ggo2026` | `BoardView`, `TileView`, `TileImage` (tiles in UI), view states, palette and view settings | [Board View](Systems/BoardView.md) |
 | `Assets/Scripts/Tiles/` | `ggo2026` | `Tile`, `TilePool`, `TileDataSO`, `StartingDeckSO`, `TileColour`; `Effects/` for `TileEffect` and subclasses | [Tiles and Deck](Systems/TilesAndDeck.md) |
-| `Assets/Scripts/Combat/` | `ggo2026` | `Combat`, `Combatant`, actions, events, listeners, statuses, `CombatantView`, `EncounterView` | [Combat](Systems/Combat.md) |
-| `Assets/Scripts/Encounter/` | `ggo2026` | `Encounter` turn flow, `EnemyDataSO`, `EnemyIntent`; `IntentActionEntry`; `Intents/` for the `IntentActionSO` action assets | [Encounter](Systems/Encounter.md) |
+| `Assets/Scripts/Combat/` | `ggo2026` | `Combat`, `Combatant`, actions, events, listeners, statuses, `CombatantView`, `EncounterView`, `PlayerHealth` (owner, UI scene), `PlayerHealthView` (top bar text) | [Combat](Systems/Combat.md) |
+| `Assets/Scripts/Encounter/` | `ggo2026` | `Encounter` turn flow, `EnemyDataSO`, `EnemyIntent`; `IntentActionEntry`; `EncounterPoolSO` and `RunEncounters` (owner, UI scene) for the run's enemies; `Intents/` for the `IntentActionSO` action assets | [Encounter](Systems/Encounter.md) |
 | `Assets/Scripts/Deck/` | `ggo2026` | `Deck` (the run's deck), `PlayerDeck` (owner, UI scene), `DeckScreen` (deck menu) | [Tiles and Deck](Systems/TilesAndDeck.md#run-deck) |
 | `Assets/Scripts/Charms/` | `ggo2026` | `CharmDataSO`, `Charm`, `PlayerCharms` (owner, UI scene), `CharmBarView`, `CharmIconView`; `Library/` for the charms | [Charms](Systems/Charms.md) |
 | `Assets/Scripts/Coins/` | `ggo2026` | `CoinPurse` (rules), `CoinsView` (top bar counter, flying coins) | [Coins](Systems/Coins.md) |
+| `Assets/Scripts/UI/` | `ggo2026` | `TopBar` (hides the top bar outside a run, slides it in for one) | [Top Bar](Systems/TopBar.md) |
 | `Assets/Scripts/Rewards/` | `ggo2026` | `Reward` and subclasses, `RewardSource` and subclasses, `RewardScreen`, `RewardListItemView`, `RewardListSO` (global rewards), `TileRewardPoolSO`, `TileChoiceScreen`, `TileRewardItemView` | [Rewards](Systems/Rewards.md) |
+| `Assets/Scripts/Events/` | `ggo2026` | The Events scene between fights: `EventDataSO` and the events in `Library/`, `EventPoolSO`, `EventPicker`, `EventView`, message, deck picker, colour picker and `Shop/` screens | [Events](Systems/Events.md) |
 | `Assets/Scripts/Ambient/` | `ggo2026` | Background life: `Bird`, `BirdSpawner`, `BirdFlock` (charm hooks) | [Ambient Birds](Systems/AmbientBirds.md) |
 | `Assets/Scripts/Editor/` | `ggo2026` | Tile inspector and Tile Editor window (editor-only assembly) | [Tile Editor](Systems/TileEditor.md) |
 | `Assets/Scripts/Utilities/` | `benjohnson` | Game-agnostic infrastructure | [Utilities](Systems/Utilities.md) |
@@ -57,7 +59,8 @@ All gameplay runs in additively loaded scenes. Build order (`ProjectSettings/Edi
 | 1 | `Camera` | Utility scene | `Main Camera` |
 | 2 | `GameUtilities` | Utility scene | `InputManager`, `EventSystem` |
 | 3 | `Game` | Environment scene (swapped by transitions) | `Board` (`BoardView`), world-space `Canvas` |
-| 4 | `UI` | Utility scene, loaded at startup | `Canvas` (world space) with `TopBarMenu` (`CoinsView` on `Coins`) |
+| 4 | `UI` | Utility scene, loaded at startup | `Canvas` (world space, `TopBar`) with `TopBarMenu` (`CoinsView` on `Coins`, `PlayerHealthView` on `Health`); hidden in the main menu, see [Top Bar](Systems/TopBar.md) |
+| – | `Events` | Environment scene, loaded after the reward screen | `EventPicker` and the event screens. See [Events](Systems/Events.md) |
 
 Startup sequence:
 
@@ -122,13 +125,20 @@ Built:
 - Charms: run charms owned by `PlayerCharms` in the UI scene, added to each fight as player listeners, with board
   triggers (match, tile destroyed), a fight-start trigger, a charm bar whose icons pulse when a charm triggers, and
   three sample charms. See [Charms](Systems/Charms.md).
+- Events scene between fights: Rest (heal a share of max health, only when hurt) and Shop (tiles and charms for
+  coins), each once, then Fight to move on. Purge, Recolor and Treasure are built but not in the pool. See
+  [Events](Systems/Events.md).
+- Player health carries over between fights (`PlayerHealth` in the UI scene). See
+  [Combat](Systems/Combat.md#player-health).
+- Run encounters: 5 levels, each a random enemy from that level's group in an `EncounterPoolSO`, rolled at the
+  start by `RunEncounters` (UI scene). See [Encounter › Run encounters](Systems/Encounter.md#run-encounters).
 - Infrastructure: scene loading, transitions, input, audio managers, save/load.
 
 Not built yet (see [DESIGN.md â€º Open Questions](DESIGN.md#open-questions) before starting any of these):
 
 - Passive tile effects. Combat effects fire on destruction like board effects for now; whether that is the final trigger rule is an open question.
 - Stun and other statuses beyond Poison, enemy tiles, affixes.
-- Charm rewards, shops and treasure events.
-- Run state beyond the deck and coins (both live in the UI scene for now; no run reset on defeat), map.
+- Charm rewards on the reward screen (shops and treasure events give charms).
+- Run state beyond the deck, coins, charms and health (all live in the UI scene for now; no run reset on defeat), map.
 - Audio is coded but `SFXManager` / `MusicManager` are not placed in any scene.
 - Save data structures (the `SaveLoadSystem` is ready but unused).

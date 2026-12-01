@@ -522,12 +522,35 @@ right (enemy), and an `EncounterView` that references both views, a player `Comb
 [health bar](#health-bar) and its `statusRow` to its [status row](#status-icons), whose `iconPrefab` is the
 status icon prefab.
 
+## Player health
+
+`PlayerHealth` (`Combat/PlayerHealth.cs`) is a `Singleton` in the UI scene that holds the player's health between
+fights, like `PlayerDeck` holds the deck.
+
+- It starts at its `playerData`'s max health. Use the same `CombatantDataSO` as `EncounterView.playerData`.
+- `EncounterView.Awake` creates the player with `PlayerHealth.StartingHealth` (full health without a
+  `PlayerHealth`, or with `carryOver` off).
+- During a fight, `EncounterView` listens to the player view's `CombatantView.HealthShown` (raised on `Bind` and
+  whenever a played event changes the shown health) and calls `Record` with it, so `PlayerHealth` follows the
+  health bar in step with playback.
+- When the reward screen closes, `EncounterView` calls `Record(health, maxHealth)` again with the live combatant's
+  health, so heals queued after the death count even if they weren't shown.
+- On a loss it calls `ResetToFull()`, since there is no run reset yet and the restarted fight must not start at 0.
+- `Heal(amount)` (used by the [Rest event](Events.md#events)) never goes past `Max`. `Changed` is raised after
+  every change.
+
+`PlayerHealthView` (`Combat/View/PlayerHealthView.cs`) shows it as text (`format`, default `{0}/{1}` for
+current/max) in the UI scene's top bar. It follows `Changed`, so during a fight it moves with the player's health
+bar.
+
+To set it up: under `Canvas › TopBarMenu`, add a `TextMeshPro - Text (UI)` object (e.g. `Health`), add
+`PlayerHealthView` to it (or a parent) and assign its `healthText`.
+
 ## Not built yet
 
 - A full shared board/combat timeline. Tile effects' combat events already play as their tile disappears,
   and their changes fly as projectiles. Enemy turn events still show instantly.
-- Run state, so player health carries over between encounters (`CreateCombatant(health)` already accepts it),
-  and the setting or charm that turns this off.
+- A charm that turns off health carry-over (the inspector's `PlayerHealth.carryOver` does it for now).
 - Status tooltips (`StatusDataSO.description` is not shown yet) and damage numbers.
 - Enemy intent text shows the base attack, not the amount after Strength, Weak and Vulnerable.
 - Feedback when Artifact negates a debuff, beyond the Artifact icon losing a stack.

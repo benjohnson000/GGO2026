@@ -21,7 +21,7 @@ namespace ggo2026
 
         [SerializeField] private TileRewardItemView itemPrefab;
 
-        [Tooltip("Closes the screen without picking.")]
+        [Tooltip("Closes the screen without picking. Give it a MenuPanel (Is Menu off, with a Show Delay) to slide it in after the panel.")]
         [SerializeField] private Button skipButton;
 
         [Tooltip("Optional. Hidden while this screen is open, e.g. RewardsList.")]
@@ -30,6 +30,7 @@ namespace ggo2026
         private readonly List<TileRewardItemView> items = new List<TileRewardItemView>();
         private Action<TileChoicePick> picked;
         private bool restoreHidden;
+        private MenuPanel skipSlide;
 
         /// <summary>True while the cards are shown or sliding in.</summary>
         public bool IsOpen => MenuPanel.GetShown(panel);
@@ -45,6 +46,7 @@ namespace ggo2026
                 Debug.LogError($"{name}: Panel must be a child, not the TileChoiceScreen object itself, or the screen can't reopen.", this);
             }
 
+            if (skipButton != null) skipButton.TryGetComponent(out skipSlide);
             if (panel != null) panel.SetActive(false);
         }
 
@@ -87,7 +89,10 @@ namespace ggo2026
                 MenuPanel.SetShown(hideWhileOpen, false);
                 restoreHidden = true;
             }
+            // Reset first, so the button slides in again after its delay even if it was left active.
+            if (skipSlide != null) skipSlide.HideImmediate();
             MenuPanel.SetShown(panel, true);
+            if (skipSlide != null) skipSlide.Show();
         }
 
         public void Hide()
@@ -114,6 +119,7 @@ namespace ggo2026
         {
             if (restoreHidden) MenuPanel.SetShown(hideWhileOpen, true);
             restoreHidden = false;
+            if (skipSlide != null) skipSlide.Hide();
             MenuPanel.SetShown(panel, false, ClearItems);
             InvokePicked(choice);
         }

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e36a30b5ae3d094e99ca5a6230b75e0, type: 3}
+  m_Name: _EventPool
+  m_EditorClassIdentifier: ggo2026::ggo2026.EventPoolSO
+  events:
+  - {fileID: 11400000, guid: c062556a068d40847a281811f04d3c1b, type: 2}
+  - {fileID: 11400000, guid: c2e773987435e3142a1242cf4e43b724, type: 2}
+  fightEvent: {fileID: 11400000, guid: 35424f1ca3f1d5d4298f5dbdcf835219, type: 2}

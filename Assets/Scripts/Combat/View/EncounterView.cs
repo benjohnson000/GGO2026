@@ -17,7 +17,8 @@ namespace ggo2026
     {
         [SerializeField] private CombatantDataSO playerData;
 
-        [Tooltip("Use an Enemy asset (Create › GGO2026 › Enemy) so the enemy has intents.")]
+        [Tooltip("Fallback enemy, used when the UI scene's RunEncounters has no enemy for this fight (e.g. it isn't loaded). " +
+                 "Use an Enemy asset (Create › GGO2026 › Enemy) so the enemy has intents.")]
         [SerializeField] private CombatantDataSO enemyData;
 
         [SerializeField] private CombatantView playerView;
@@ -84,6 +85,8 @@ namespace ggo2026
         private bool rewardsPending;
 
         private EnemyDataSO enemy;
+        // The enemy fought: the run's current encounter, else enemyData.
+        private CombatantDataSO enemySource;
         private readonly System.Random rng = new System.Random();
 
         private class QueuedEvent
@@ -108,18 +111,28 @@ namespace ggo2026
         // Built in Awake, from this component's own data only, so other objects can read it in their Start.
         private void Awake()
         {
-            if (playerData == null || enemyData == null)
+            RunEncounters run = RunEncounters.instance;
+            EnemyDataSO runEnemy = run != null ? run.CurrentEnemy : null;
+            if (run != null && runEnemy == null)
+            {
+                Debug.LogWarning($"{name}: RunEncounters has no enemy for encounter {run.Index + 1}, so the fallback Enemy Data is used.", this);
+            }
+            enemySource = runEnemy != null ? runEnemy : enemyData;
+
+            if (playerData == null || enemySource == null)
             {
                 Debug.LogError($"{name}: EncounterView needs player and enemy CombatantDataSOs assigned.", this);
                 enabled = false;
                 return;
             }
 
-            enemy = enemyData as EnemyDataSO;
-            if (enemy == null) Debug.LogWarning($"{name}: {enemyData.name} is not an Enemy asset, so the enemy has no intents or rewards.", enemyData);
+            enemy = enemySource as EnemyDataSO;
+            if (enemy == null) Debug.LogWarning($"{name}: {enemySource.name} is not an Enemy asset, so the enemy has no intents or rewards.", enemySource);
 
-            // Health carry-over between fights needs run state, which does not exist yet; both start at full health.
-            Combat combat = new Combat(playerData.CreateCombatant(), enemyData.CreateCombatant());
+            // The player's health carries over through the UI scene's PlayerHealth; without it, full health.
+            PlayerHealth health = PlayerHealth.instance;
+            int startingHealth = health != null ? health.StartingHealth : -1;
+            Combat combat = new Combat(playerData.CreateCombatant(startingHealth), enemySource.CreateCombatant());
             Encounter = new Encounter(combat, enemy != null ? enemy.CreateIntentSchedule(rng) : null);
         }
 
@@ -129,10 +142,27 @@ namespace ggo2026
 
             if (victoryRoot != null) victoryRoot.SetActive(false);
             if (defeatRoot != null) defeatRoot.SetActive(false);
+            // Before Bind, so the run's health (shown in the top bar) follows the player's health bar from the start.
+            if (playerView != null) playerView.HealthShown += OnPlayerHealthShown;
             if (playerView != null) playerView.Bind(Combat.Player, Combat.PreviewDamage(Combat.Player), playerData.Poses, Combat);
-            if (enemyView != null) enemyView.Bind(Combat.Enemy, Combat.PreviewDamage(Combat.Enemy), enemyData.Poses, Combat);
+            if (enemyView != null) enemyView.Bind(Combat.Enemy, Combat.PreviewDamage(Combat.Enemy), enemySource.Poses, Combat);
             AddCharms();
             Play(Encounter.Begin());
+        }
+
+        private void OnDestroy()
+        {
+            if (playerView != null) playerView.HealthShown -= OnPlayerHealthShown;
+        }
+
+        /// <summary>
+        /// Keeps <see cref="PlayerHealth"/> in step with the player's health as hits are shown, so the top bar matches
+        /// the health bar during the fight. <see cref="LeaveAfterRewards"/> still records the final health.
+        /// </summary>
+        private void OnPlayerHealthShown(int health, int maxHealth)
+        {
+            PlayerHealth playerHealth = PlayerHealth.instance;
+            if (playerHealth != null) playerHealth.Record(health, maxHealth);
         }
 
         /// <summary>Gives the player a fresh copy of each of the run's charms (<see cref="PlayerCharms"/>) for this fight.</summary>
@@ -514,6 +544,20 @@ namespace ggo2026
             return playerView != null ? playerView.HitPoint.position : (Vector3?)null;
         }
 
+        /// <summary>
+        /// Flies a charm's coins (already in the purse) to the coin counter from the charm's icon, or from the player
+        /// without a charm bar. With neither, the count goes up at once.
+        /// </summary>
+        private void ShowCharmCoins(CharmCoinsGainedEvent coins)
+        {
+            CoinsView view = CoinsView.instance;
+            if (view == null) return;
+
+            if (CharmBarView.TryGetIconPosition(coins.Data, out Vector3 icon)) view.ShowGain(coins.Amount, icon, Color.white, coins.Style);
+            else if (playerView != null) view.ShowGain(coins.Amount, playerView.HitPoint.position, Color.white, coins.Style);
+            else view.ShowGain(coins.Amount);
+        }
+
         /// <summary>Shows Thorns hits that have landed, in launch order.</summary>
         private void ShowLandedThorns()
         {
@@ -560,6 +604,8 @@ namespace ggo2026
                 if (charms != null) charms.ShowCounter(counter.Data, counter.Value);
             }
 
+            if (combatEvent is CharmCoinsGainedEvent coins) ShowCharmCoins(coins);
+
             if (combatEvent is CombatantDiedEvent died)
             {
                 bool playerWon = died.Target == Combat.Enemy;
@@ -596,6 +642,14 @@ namespace ggo2026
         /// <summary>Loads <see cref="afterRewardsScene"/> once the rewards are closed, or reloads this fight if none is set.</summary>
         private void LeaveAfterRewards()
         {
+            // Recorded now rather than at the death, so heals queued after it (e.g. a victory charm) count.
+            PlayerHealth health = PlayerHealth.instance;
+            if (health != null) health.Record(Combat.Player.Health, Combat.Player.MaxHealth);
+
+            // The next fight meets the next level's enemy.
+            RunEncounters run = RunEncounters.instance;
+            if (run != null) run.CompleteEncounter();
+
             if (string.IsNullOrEmpty(afterRewardsScene))
             {
                 Restart();
@@ -626,8 +680,16 @@ namespace ggo2026
         private void ShowResult(bool playerWon)
         {
             // Slides in if the panel has a MenuPanel, otherwise just appears.
-            if (playerWon) MenuPanel.SetShown(victoryRoot, true);
-            else MenuPanel.SetShown(defeatRoot, true);
+            if (playerWon)
+            {
+                MenuPanel.SetShown(victoryRoot, true);
+                return;
+            }
+
+            MenuPanel.SetShown(defeatRoot, true);
+            // There is no run reset yet: restarting after a loss must not start the player at 0 health.
+            PlayerHealth health = PlayerHealth.instance;
+            if (health != null) health.ResetToFull();
         }
 
         [ContextMenu("Debug: Damage Enemy")]

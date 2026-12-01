@@ -14,7 +14,7 @@ from here.** Use these before writing new infrastructure.
 | [Save/load](#saveload) | `SaveLoad/SaveLoadSystem.cs` | JSON files in `persistentDataPath` |
 | [Menu panels](#menu-panels) | `MenuPanel.cs` | UI panels that slide in from a chosen canvas edge and back out to hide |
 | [Tooltips](Tooltips.md) | `Tooltips/` | Hover tooltips made of cards; see its own doc |
-| [Misc](#misc) | `Utilities.cs`, `CanvasCameraAssigner.cs`, `MatchWorldCanvasToCamera.cs`, `DisableOnStart.cs`, `RendererTint.cs`, `PixelOutline.cs`, `GraphicFlash.cs`, `ScrollingSprite.cs`, `Bob.cs` | Small helpers |
+| [Misc](#misc) | `Utilities.cs`, `CanvasCameraAssigner.cs`, `MatchWorldCanvasToCamera.cs`, `DisableOnStart.cs`, `RendererTint.cs`, `UISlide.cs`, `PixelOutline.cs`, `GraphicFlash.cs`, `ScrollingSprite.cs`, `Bob.cs`, `UIBob.cs` | Small helpers |
 
 ## Singleton<T>
 
@@ -76,6 +76,9 @@ public class DoorClosedState : BaseState<EDoorState>
   `LoadEnvironment(name, transitionInfo = null, startClosed = false)`. Ignored while a transition is running.
   `startClosed` skips the close animation (the close behaviour runs with duration 0, so it snaps to
   covered) and only plays the open. `startupEnvironmentScene` is loaded on `Start` with `startClosed: true`.
+
+`EnvironmentShown` (`Action<string>`) is raised with the scene's name once a new environment scene has loaded and
+the transition has finished opening. `CurrentEnvironment` and `IsTransitioning` can be read at any time.
 
 Always change gameplay scenes through `LoadEnvironment`, never `SceneManager` directly. Scenes must be
 in Build Settings.
@@ -203,6 +206,14 @@ MenuPanel.GetShown(go);                  // IsShown, else activeSelf
 - The hidden position is worked out on every show and hide: the whole panel goes `extraDistance` past the
   `slideFrom` edge of the root canvas, so it stays correct when the canvas resizes.
 - `duration` (0.35 s), `showCurve` (ease out), `hideCurve` (ease in), `useUnscaledTime` (on).
+- `showDelay` (0 s): on a show from hidden, the panel waits this long just past its edge (clicks blocked) before
+  sliding in. It is re-placed every frame while waiting, so it works on a child of a panel that is still sliding
+  in, e.g. a Skip button that follows its screen up. Hides and a show that reverses a hide aren't delayed.
+- Nested panels: a `MenuPanel` inside another `MenuPanel` (e.g. that Skip button) cancels out the slides of the
+  panels above it while it slides itself, so it only ever moves towards or away from its own `slideFrom` edge,
+  which can differ from the panel's. If it arrives before a parent panel, it holds still until the parent
+  arrives too. Its hidden position is worked out as if the parents were at rest. When it isn't sliding, it
+  moves with its parent as normal (e.g. when a covered panel slides back in with the button already shown).
 - Clicks are blocked (`CanvasGroup.blocksRaycasts`) while it moves. `interactable` is left alone so buttons
   don't flash their disabled tint.
 - Only the topmost panel takes clicks. Shown panels are kept in the order they were shown; every panel but
@@ -249,5 +260,7 @@ MenuPanel.GetShown(go);                  // IsShown, else activeSelf
 | `RendererTint.Multiply(root, tint)` | Multiplies the RGB of sprites, trail gradients and single-colour particles under a freshly spawned object, keeping their alpha. Multiplies again if called again |
 | `PixelOutline` | Component for a UI Graphic: a rounded pixel outline (`colour`, `thickness` 0–3 px, `pixelsPerUnit` 16) made of offset copies behind it. Needs no material or sprite margin. Exact on white art; on coloured art the outline is darkened by the art |
 | `ScrollingSprite` | Component for a Tiled-mode SpriteRenderer: scrolls it along X at `speed` world units/s (negative = left; randomly varied by up to ±`speedVariance`, default 10%, picked once on Awake) forever, starting at a random point within one tile when `randomizeStartOffset` is on (default), snapping back by one tile width so the loop is seamless. The renderer's width must cover the camera view plus one tile. Used on the parallax background layers in the `Camera` scene |
-| `Bob` | Component: bobs its object up and down on a sine wave around its starting local position (`amplitude` local units, `period` seconds per cycle, randomly varied by up to ±`periodVariance`, default 10%, picked once on Awake). `randomizePhase` (on by default) starts each object at a random point in the cycle so several don't move in sync. It overwrites `localPosition` every frame, so put it on a parent of anything other code moves. Disabling it puts the object back where it started |
+| `Bob` | Component: bobs its object up and down on a sine wave around its starting local position (`amplitude` local units, `period` seconds per cycle, randomly varied by up to ±`periodVariance`, default 10%, picked once on Awake). `randomizePhase` (on by default) starts each object at a random point in the cycle so several don't move in sync. It overwrites `localPosition` every frame, so put it on a parent of anything other code moves. Disabling it puts the object back where it started. For UI use `UIBob` |
+| `UISlide` | Static coroutine helpers for UI pieces that slide and fade in and out one after another (the shop's items). `SetHidden(rect, rest, offset)` puts it at `rest + offset`, invisible and not clickable; `SetShown(rect, rest)` puts it back. `In(rect, rest, duration, curve)` and `Out(rect, rest, offset, duration, curve)` slide from wherever it is and fade it (alpha through a `CanvasGroup`, added if missing), so a slide cut short can turn round. Run them with `StartCoroutine` or `yield return` them. Unscaled time. Turn off any layout group over the element first, or the layout may put it back mid-slide |
+| `UIBob` | Component for a RectTransform: the UI version of `Bob`. Bobs `anchoredPosition` (captured on enable) by `amplitude` canvas units (default 4), with the same `period`, `periodVariance` and `randomizePhase`. `snap` (on by default) rounds the offset to multiples of `snapStep` (default 1 unit) so pixel art and text move in clean steps instead of shimmering. `useUnscaledTime` (on by default) keeps it bobbing while paused. Layout groups overwrite child positions, so put it on a child of a layout element, not the layout child itself. Disabling it puts the element back where it started |
 | `GraphicFlash` | Component for a UI Graphic: `Flash()` turns it `flashColour` (default white; alpha sets the strength) for `holdDuration` (default 0.08 s, always at least one frame), then fades back over `fadeDuration` (default 0, which snaps straight back, as most pixel art games do). A new flash restarts it; disabling clears it. Needs `flashShader` set to a UI shader with `_FlashColor` and `_FlashAmount`, such as `GGO2026/UI Flash` (`Assets/Art/Shaders/UIFlash.shader`, UI/Default plus the flash, masks still work). It gives the Graphic its own material instance, replacing any it had, and logs an error if the shader is missing |

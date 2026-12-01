@@ -16,6 +16,7 @@ land on the icon.
 | Source | Rules | Shown |
 |---|---|---|
 | A tile with `GainCoinsEffect` | Board adds `Amount` to `Board.Coins` as it logs the `CoinsGainedEvent` | Flies from the tile to the counter once the tile has popped (`BoardView.PlayEffectsOfVanishedTiles`) |
+| A charm's `GainCoins` | `Combat.ResolveCharmCoins` adds them to the charm's `Context.Coins` as its `CharmCoinsAction` resolves (any time in a fight). See [Charms › Gaining coins](Charms.md#gaining-coins) | `EncounterView` flies them from the charm's icon when it shows the `CharmCoinsGainedEvent` |
 | Defeating an enemy | A `CoinRewardSource` in `EnemyDataSO.rewards` (default 10) becomes a row on the [reward screen](Rewards.md); `CoinReward` adds the coins when the row is clicked | Flies from the clicked row to the counter |
 
 To add another source: call `CoinsView.instance.Purse.Gain(n)` where the rules decide it, then

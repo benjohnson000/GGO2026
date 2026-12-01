@@ -51,6 +51,12 @@ namespace ggo2026
         private Tile hoveredTile;
         private TileTooltipSource hoverSource;
 
+        // Swap hint: seconds idle since the last move (or press), the hint being shown (null for none) and how long it has shown.
+        private float hintIdleTime;
+        private SwapHint hint;
+        private float hintTime;
+        private readonly List<SwapHint> hintCandidates = new List<SwapHint>();
+
         // Reused by every move animation. Only one animation runs at a time.
         private readonly List<Transform> moveTargets = new List<Transform>();
         private readonly List<Vector3> moveFrom = new List<Vector3>();
@@ -127,6 +133,7 @@ namespace ggo2026
         {
             dragging = false;
             ClearHover();
+            ClearHint();
             if (!subscribed) return;
 
             InputManager input = InputManager.instance;
@@ -840,6 +847,8 @@ namespace ggo2026
         {
             // The press closes any tooltip; forgetting the tile lets it show again on release.
             ClearHover();
+            // The player is acting, so the hint hides and its wait starts over.
+            ClearHint();
             if (!CanAcceptInput()) return;
             if (!TryScreenToLocal(screenPosition, out Vector2 local)) return;
             if (!TryLocalToCell(local, out Vector2Int cell)) return;
@@ -933,6 +942,117 @@ namespace ggo2026
 
             hoveredTile = null;
             hoverSource = null;
+        }
+
+        /// <summary>
+        /// Called every frame while idle. Once the player has gone <see cref="BoardViewSettingsSO.HintDelay"/> seconds
+        /// without a move, picks one valid swap and pulses every tile it would clear (flashing white, if enabled), the
+        /// swapped tile(s) leaning toward the swap. After <see cref="BoardViewSettingsSO.HintDuration"/> it stops and the
+        /// wait starts over. Waits (and hides the hint) while input isn't accepted, e.g. a menu is open or a drag is under way.
+        /// </summary>
+        internal void UpdateHint(float deltaTime)
+        {
+            if (settings.HintDelay <= 0f || dragging || !CanAcceptInput())
+            {
+                ClearHint();
+                return;
+            }
+
+            if (hint == null)
+            {
+                hintIdleTime += deltaTime;
+                if (hintIdleTime < settings.HintDelay) return;
+
+                // The board can't change while idle, so one search lasts until the next move.
+                Board.FindSwapHints(hintCandidates);
+                if (hintCandidates.Count == 0)
+                {
+                    // Nothing to show; wait another delay rather than searching every frame.
+                    hintIdleTime = 0f;
+                    return;
+                }
+                hint = PickBiggestHint();
+                hintCandidates.Clear();
+                hintTime = 0f;
+            }
+
+            hintTime += deltaTime;
+            float period = settings.HintPulsePeriod;
+            // Stop on a whole number of pulses, so the tiles are already at rest when the hint ends.
+            if (settings.HintDuration > 0f && hintTime >= Mathf.Ceil(settings.HintDuration / period) * period)
+            {
+                ClearHint();
+                return;
+            }
+
+            // 0 at rest, 1 at the top of the pulse; starts at rest so the hint eases in.
+            float pulse = 0.5f - 0.5f * Mathf.Cos(hintTime / period * 2f * Mathf.PI);
+            float flash = settings.HintFlash ? GetHintFlash(hintTime, period) : 0f;
+            Vector3 baseScale = Vector3.one * (settings.CellSize * settings.TileScale);
+
+            for (int i = 0; i < hint.Tiles.Count; i++)
+            {
+                if (!views.TryGetValue(hint.Tiles[i], out TileView view)) continue;
+
+                Vector2Int cell = hint.Cells[i];
+                Vector2Int lean = cell == hint.CellA ? hint.CellB - hint.CellA : cell == hint.CellB ? hint.CellA - hint.CellB : Vector2Int.zero;
+                view.transform.localScale = baseScale * (1f + settings.HintPulseScale * pulse);
+                view.transform.localPosition = CellToLocal(cell) + (Vector3)(Vector2)lean * (settings.HintNudge * settings.CellSize * pulse);
+                view.SetFlash(flash);
+            }
+        }
+
+        /// <summary>
+        /// The candidate that would clear the most tiles, picked at random among ties. A colour bomb swap counts the tiles it
+        /// would destroy, so it competes with matches on the same terms.
+        /// </summary>
+        private SwapHint PickBiggestHint()
+        {
+            int biggest = 0;
+            int ties = 0;
+            SwapHint picked = null;
+            foreach (SwapHint candidate in hintCandidates)
+            {
+                int size = candidate.Tiles.Count;
+                if (size < biggest) continue;
+                if (size > biggest)
+                {
+                    biggest = size;
+                    ties = 0;
+                }
+
+                // Reservoir sampling: each tied candidate ends up picked with equal chance, in one pass.
+                ties++;
+                if (Random.Range(0, ties) == 0) picked = candidate;
+            }
+            return picked;
+        }
+
+        /// <summary>
+        /// How white the hinted tiles are <paramref name="time"/> seconds into the hint: a flash lasting
+        /// <see cref="BoardViewSettingsSO.HintFlashDuration"/>, peaking (fully white) at the top of each pulse.
+        /// </summary>
+        private float GetHintFlash(float time, float period)
+        {
+            float fromPeak = Mathf.Abs(Mathf.Repeat(time, period) - period * 0.5f);
+            return Mathf.Clamp01(1f - fromPeak / (settings.HintFlashDuration * 0.5f));
+        }
+
+        /// <summary>Hides the swap hint, putting its tiles back at rest, and restarts the wait before the next one.</summary>
+        internal void ClearHint()
+        {
+            hintIdleTime = 0f;
+            if (hint == null) return;
+
+            Vector3 baseScale = Vector3.one * (settings.CellSize * settings.TileScale);
+            for (int i = 0; i < hint.Tiles.Count; i++)
+            {
+                if (!views.TryGetValue(hint.Tiles[i], out TileView view)) continue;
+                view.transform.localScale = baseScale;
+                view.transform.localPosition = CellToLocal(hint.Cells[i]);
+                view.SetFlash(0f);
+            }
+            hint = null;
         }
 
         /// <summary>A cell's area in world space, for placing its tooltip beside it.</summary>

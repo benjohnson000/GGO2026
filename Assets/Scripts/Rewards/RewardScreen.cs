@@ -23,7 +23,7 @@ namespace ggo2026
 
         [SerializeField] private RewardListItemView itemPrefab;
 
-        [Tooltip("Closes the screen. Reads Skip while rewards are left, Continue once all are collected.")]
+        [Tooltip("Closes the screen. Reads Skip while rewards are left, Continue once all are collected. Give it a MenuPanel (Is Menu off, with a Show Delay) to slide it in after the panel.")]
         [SerializeField] private Button continueButton;
 
         [Tooltip("The continue button's label.")]
@@ -38,6 +38,7 @@ namespace ggo2026
         private readonly List<RewardListItemView> items = new List<RewardListItemView>();
         private readonly List<Reward> rewards = new List<Reward>();
         private Action finished;
+        private MenuPanel continueSlide;
 
         /// <summary>True while the list is shown or sliding in (false as soon as it starts sliding out).</summary>
         public bool IsOpen => MenuPanel.GetShown(panel);
@@ -73,6 +74,7 @@ namespace ggo2026
                 Debug.LogError($"{name}: {tileChoiceScreen.GetType().Name} doesn't implement ITileChoicePresenter, so it is ignored.", this);
             }
 
+            if (continueButton != null) continueButton.TryGetComponent(out continueSlide);
             if (panel != null) panel.SetActive(false);
         }
 
@@ -117,7 +119,10 @@ namespace ggo2026
             }
 
             RefreshButton();
+            // Reset first, so the button slides in again after its delay even if it was left active.
+            if (continueSlide != null) continueSlide.HideImmediate();
             MenuPanel.SetShown(panel, true);
+            if (continueSlide != null) continueSlide.Show();
         }
 
         /// <summary>
@@ -128,6 +133,7 @@ namespace ggo2026
         {
             if (tileChoiceScreen != null && tileChoiceScreen is ITileChoicePresenter tileChoice) tileChoice.Hide();
             finished = null;
+            if (continueSlide != null) continueSlide.Hide();
             // Cleared after the slide so the rows don't vanish mid-way. A Show before then clears them itself.
             MenuPanel.SetShown(panel, false, ClearItems);
         }

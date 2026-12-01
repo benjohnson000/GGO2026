@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 652d30298f633514680efccefd48fee0, type: 3}
+  m_Name: _ENCOUNTERS
+  m_EditorClassIdentifier: ggo2026::ggo2026.EncounterPoolSO
+  levels:
+  - enemies:
+    - {fileID: 11400000, guid: 3f3ddf3ebdd05c1459c27d4482aa523e, type: 2}
+  - enemies:
+    - {fileID: 11400000, guid: 5f5d74447ea23014b9bdfd883b935fda, type: 2}
+  - enemies: []
+  - enemies: []
+  - enemies: []

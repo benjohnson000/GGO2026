@@ -1,3 +1,4 @@
+using System;
 using benjohnson;
 using TMPro;
 using UnityEngine;
@@ -61,6 +62,12 @@ namespace ggo2026
 
         public Combatant Combatant { get; private set; }
 
+        /// <summary>
+        /// Raised with the shown health and max health when <see cref="Bind"/> is called and whenever a played event
+        /// changes them, so other displays (e.g. the top bar) can stay in step with playback.
+        /// </summary>
+        public event Action<int, int> HealthShown;
+
         /// <summary>Where projectiles from tiles aimed at this combatant land.</summary>
         public Transform HitPoint => hitPoint != null ? hitPoint : transform;
 
@@ -102,6 +109,7 @@ namespace ggo2026
 
             SetPose(dead ? CombatantPose.Defeated : CombatantPose.Idle, 0f);
             Refresh();
+            HealthShown?.Invoke(health, maxHealth);
         }
 
         /// <summary>
@@ -151,6 +159,7 @@ namespace ggo2026
                 return;
             }
 
+            int healthBefore = health;
             switch (combatEvent)
             {
                 case DamageEvent damage:
@@ -190,6 +199,7 @@ namespace ggo2026
             }
 
             Refresh();
+            if (health != healthBefore) HealthShown?.Invoke(health, maxHealth);
         }
 
         /// <summary>Effects have resolved: lets the health bar's underfill catch up.</summary>

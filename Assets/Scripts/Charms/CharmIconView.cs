@@ -49,6 +49,12 @@ namespace ggo2026
             return view;
         }
 
+        /// <summary>Shows <paramref name="charm"/> on a view already in place (e.g. inside a shop item), rather than one made with <see cref="Create"/>.</summary>
+        public void Show(CharmDataSO charm)
+        {
+            Init(charm);
+        }
+
         private void Init(CharmDataSO shownCharm)
         {
             Charm = shownCharm;
