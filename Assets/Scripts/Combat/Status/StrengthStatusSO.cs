@@ -7,5 +7,7 @@ namespace ggo2026
     public class StrengthStatusSO : StatusDataSO
     {
         public override StatusEffect CreateEffect() => new StrengthStatus();
+
+        protected override string GenerateDescription() => "Each attack hit deals 1 more damage per stack.";
     }
 }

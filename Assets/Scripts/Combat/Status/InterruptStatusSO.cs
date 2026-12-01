@@ -25,5 +25,9 @@ namespace ggo2026
         public bool ResetAfterTurn => resetAfterTurn;
 
         public override StatusEffect CreateEffect() => new InterruptStatus();
+
+        protected override string GenerateDescription() =>
+            "Losing 1 health per stack interrupts its current intent." +
+            (resetAfterTurn ? " Refills after its next turn." : "");
     }
 }

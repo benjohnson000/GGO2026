@@ -16,5 +16,8 @@ namespace ggo2026
         public int StacksLostPerUnblockedHit => stacksLostPerUnblockedHit;
 
         public override StatusEffect CreateEffect() => new PlatedArmorStatus(this);
+
+        protected override string GenerateDescription() =>
+            $"At the end of its turn, gains 1 block per stack. Loses {StacksText(stacksLostPerUnblockedHit)} each time an attack gets through its block.";
     }
 }

@@ -55,6 +55,18 @@ namespace ggo2026
             counts[(int)RunStat.CharmsCollected] = charmCount;
         }
 
+        /// <summary>
+        /// Undoes <see cref="Finish"/> so the run carries on (New Game+): counting starts again, and the clock picks up where
+        /// it stopped, so the time between the finish and <paramref name="now"/> isn't counted. Does nothing unless finished.
+        /// </summary>
+        public void Resume(float now)
+        {
+            if (!IsFinished) return;
+
+            if (startTime.HasValue) startTime += Math.Max(0f, now - endTime.Value);
+            endTime = null;
+        }
+
         /// <summary>Seconds the run has lasted: up to <paramref name="now"/>, or to its end once finished. 0 before it starts.</summary>
         public float GetDuration(float now)
         {

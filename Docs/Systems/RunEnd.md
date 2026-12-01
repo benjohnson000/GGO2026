@@ -7,7 +7,7 @@ the **Main Menu** and **New Run** buttons.
 | Type | Role |
 |---|---|
 | `RunStat` | Enum of every stat kept. Serialized in the config: **only append** new values. |
-| `RunStats` | Plain C#. Counts the stats from board events, fight events and coin changes. `Get(stat, now)`, `Format(stat, now)`, `Finish(...)`. |
+| `RunStats` | Plain C#. Counts the stats from board events, fight events and coin changes. `Get(stat, now)`, `Format(stat, now)`, `Finish(...)`, `Resume(now)` (New Game+). |
 | `PlayerRunStats` | Singleton in the UI scene that owns the `RunStats`. Fed by `BoardView` and `EncounterView`; listens to the run's `CoinPurse`. |
 | `EndScreenConfigSO` | Which stats are listed, in order, with labels and when they show, plus the row reveal timing. **Create › GGO2026 › End Screen Config**. |
 | `EndScreenStatLine` | One line of the config: `stat`, `label` (empty uses the default), `showOn` (Always, VictoryOnly, DefeatOnly). |
@@ -72,6 +72,12 @@ add it to the config's lines.
    `SceneController.LoadEnvironmentReloading`, which reloads the end screen's own scene (the UI scene) while the
    screen is covered. That resets everything the UI scene owns: health, deck, coins, charms, encounters, stats and
    the top bar. Both buttons are disabled once one is clicked.
+6. **New Game+:** if the run was won and `RunEncounters.CanStartNewGamePlus` (the first victory), `Show` sets the
+   New Run button's label to `newGamePlusLabel` ("New Game+"; the label is `newRunLabel`, or the first TMP text
+   under the button). Clicking it calls `RunEncounters.StartNewGamePlus()` and `PlayerRunStats.Resume()` (counting
+   restarts; the clock skips the time spent on the end screen), slides the screen out and loads `newRunScene` with
+   `SceneController.LoadEnvironment`, **without** reloading the UI scene, so the run carries on. The top bar comes
+   back by itself when the Game scene shows. The second victory, or any loss, shows the normal New Run label.
 
 Without an `EndScreen`, fights behave as before: the defeat root shows and health resets to full, and the last
 win opens the rewards.

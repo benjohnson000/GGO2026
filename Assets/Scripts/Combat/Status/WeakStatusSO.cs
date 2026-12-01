@@ -13,5 +13,8 @@ namespace ggo2026
         public float DamageDealtMultiplier => damageDealtMultiplier;
 
         public override StatusEffect CreateEffect() => new WeakStatus(this);
+
+        protected override string GenerateDescription() =>
+            $"Attacks deal {PercentChangeText(damageDealtMultiplier)} damage.{DurationText}";
     }
 }

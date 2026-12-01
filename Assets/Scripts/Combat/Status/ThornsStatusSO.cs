@@ -14,5 +14,8 @@ namespace ggo2026
         public ProjectileStyleSO Projectile => projectile;
 
         public override StatusEffect CreateEffect() => new ThornsStatus();
+
+        protected override string GenerateDescription() =>
+            "When hit by an attack, even a blocked one, deals 1 damage per stack back to the attacker.";
     }
 }

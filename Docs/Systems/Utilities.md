@@ -143,8 +143,30 @@ SFXManager.instance.PlaySound(matchSound, 1.2f);    // pitch multiplier, e.g. ri
 SFXManager.instance.PlaySoundAtPosition(matchSound, worldPos);
 
 MusicManager.instance.PlayMusic(clip, 0.8f);  // loops; per-track volume × master volume
+MusicManager.instance.PlayMusic(clip, 0.8f, loop: false); // plays once
 MusicManager.instance.SetMusicVolume(0.5f);
+// MusicManager.instance.CurrentClip / IsPlaying report the music source's state
 ```
+
+### MusicPlaylist
+
+`Sound/MusicPlaylist.cs`. Add it to the same object as `MusicManager` (it requires one). It plays `tracks`
+in order, each once at `trackVolume`, starting the next when the previous ends. `loopPlaylist` restarts
+from the first track after the last; `playOnStart` starts it in `Start`. Empty slots are skipped.
+
+- `Play(startIndex)` replaces whatever music is playing. `Stop()` stops the playlist and the music.
+- If other code calls `PlayMusic` with a different clip, the playlist stops and leaves that music playing.
+- Don't stop it with `MusicManager.StopMusic()`: the playlist reads that as the song ending and plays the
+  next one. Call `MusicPlaylist.Stop()` instead.
+
+### VolumeStepper
+
+`Sound/VolumeStepper.cs`. A − / + control for one master volume (`channel`: Music or SFX), wired to a
+minus and a plus `Button` and an optional `TMP_Text` showing the volume as a percentage. Each press moves
+the volume by `step` (default 0.1), snapped to whole steps and clamped to 0–1; the button at either end is
+disabled. The value is read from and written to the manager (`MusicManager.Volume` / `SFXManager.Volume`),
+so it survives the control's scene reloading. If the manager is missing, the label shows `-` and both
+buttons are disabled. Volumes are not saved between sessions yet.
 
 ### SFXManager
 

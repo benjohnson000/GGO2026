@@ -13,5 +13,8 @@ namespace ggo2026
         [SerializeField] private bool skipFirstTurnStart = true;
 
         public bool SkipFirstTurnStart => skipFirstTurnStart;
+
+        /// <summary>Appended to a duration status's generated description.</summary>
+        protected const string DurationText = " Lasts 1 turn per stack.";
     }
 }

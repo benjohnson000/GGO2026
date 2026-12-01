@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 571b8c97a95f0ec4c861819c05ace463, type: 3}
+  m_Name: Bigger Bombs
+  m_EditorClassIdentifier: ggo2026::ggo2026.BombRadiusCharmSO
+  displayName: 
+  icon: {fileID: 780303938081679556, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
+  pulseOnTrigger: 1
+  description: 
+  extraRadius: 1

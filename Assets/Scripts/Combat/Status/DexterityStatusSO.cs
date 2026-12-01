@@ -7,5 +7,7 @@ namespace ggo2026
     public class DexterityStatusSO : StatusDataSO
     {
         public override StatusEffect CreateEffect() => new DexterityStatus();
+
+        protected override string GenerateDescription() => "Gains 1 more block per stack each time it gains block.";
     }
 }

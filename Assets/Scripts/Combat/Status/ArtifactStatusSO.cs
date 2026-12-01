@@ -7,5 +7,7 @@ namespace ggo2026
     public class ArtifactStatusSO : StatusDataSO
     {
         public override StatusEffect CreateEffect() => new ArtifactStatus();
+
+        protected override string GenerateDescription() => "Negates the next debuff applied. Each stack negates one.";
     }
 }

@@ -10,7 +10,16 @@ namespace benjohnson
         // Per-track volume of the current clip, so master volume changes keep the relative level
         private float trackVolume = 1f;
 
-        public void PlayMusic(AudioClip clip, float volume = 1f)
+        /// <summary>The clip assigned to the music source, or null.</summary>
+        public AudioClip CurrentClip => musicSource.clip;
+
+        /// <summary>Master music volume, 0 to 1.</summary>
+        public float Volume => volume;
+
+        /// <summary>True while the music source is playing.</summary>
+        public bool IsPlaying => musicSource.isPlaying;
+
+        public void PlayMusic(AudioClip clip, float volume = 1f, bool loop = true)
         {
             if (clip == null)
             {
@@ -21,7 +30,7 @@ namespace benjohnson
             trackVolume = Mathf.Clamp01(volume);
             musicSource.clip = clip;
             musicSource.volume = trackVolume * this.volume;
-            musicSource.loop = true;
+            musicSource.loop = loop;
             musicSource.Play();
         }
 

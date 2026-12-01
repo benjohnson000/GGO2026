@@ -10,5 +10,8 @@ namespace ggo2026
     public class IntangibleStatusSO : StatusDataSO
     {
         public override StatusEffect CreateEffect() => new IntangibleStatus();
+
+        protected override string GenerateDescription() =>
+            "Each hit costs at most 1 health. Each hit that costs health uses 1 stack.";
     }
 }

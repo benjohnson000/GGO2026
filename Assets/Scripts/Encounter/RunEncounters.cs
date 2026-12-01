@@ -15,6 +15,9 @@ namespace ggo2026
         [Tooltip("The enemies each encounter can be (Create › GGO2026 › Encounter Pool).")]
         [SerializeField] private EncounterPoolSO pool;
 
+        [Tooltip("Optional. The enemies of New Game+, the second set fought after winning the run. Empty picks a fresh set from the Pool.")]
+        [SerializeField] private EncounterPoolSO newGamePlusPool;
+
         private readonly List<EnemyDataSO> enemies = new List<EnemyDataSO>();
         private readonly System.Random rng = new System.Random();
 
@@ -36,6 +39,12 @@ namespace ggo2026
         /// <summary>The enemy of the current encounter, or null once the run is complete (or its level was empty).</summary>
         public EnemyDataSO CurrentEnemy => IsComplete ? null : enemies[Index];
 
+        /// <summary>True once the run has gone on into New Game+ (its second set of enemies).</summary>
+        public bool IsNewGamePlus { get; private set; }
+
+        /// <summary>True once the first set is won, before New Game+ has started. There is no New Game++.</summary>
+        public bool CanStartNewGamePlus => IsComplete && !IsNewGamePlus && enemies.Count > 0;
+
         protected override void Awake()
         {
             base.Awake();
@@ -47,15 +56,34 @@ namespace ggo2026
         /// <summary>Picks a fresh enemy for every encounter and goes back to the first.</summary>
         public void NewRun()
         {
+            IsNewGamePlus = false;
+            PickEnemies(pool);
+        }
+
+        /// <summary>
+        /// Goes on into New Game+: picks the second set of enemies (from the New Game+ Pool, or the Pool if that is empty)
+        /// and goes back to the first encounter. The rest of the run (deck, charms, health, coins) carries on. Does nothing
+        /// unless <see cref="CanStartNewGamePlus"/>.
+        /// </summary>
+        public void StartNewGamePlus()
+        {
+            if (!CanStartNewGamePlus) return;
+
+            IsNewGamePlus = true;
+            PickEnemies(newGamePlusPool != null ? newGamePlusPool : pool);
+        }
+
+        private void PickEnemies(EncounterPoolSO source)
+        {
             enemies.Clear();
             Index = 0;
 
-            if (pool == null)
+            if (source == null)
             {
                 Debug.LogError($"{name}: RunEncounters needs an Encounter Pool assigned.", this);
                 return;
             }
-            enemies.AddRange(pool.PickRun(rng));
+            enemies.AddRange(source.PickRun(rng));
         }
 
         /// <summary>Moves on to the next encounter. Call once the current one is won.</summary>

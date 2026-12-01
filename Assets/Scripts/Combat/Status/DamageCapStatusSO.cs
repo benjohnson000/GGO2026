@@ -13,5 +13,8 @@ namespace ggo2026
     public class DamageCapStatusSO : StatusDataSO
     {
         public override StatusEffect CreateEffect() => new DamageCapStatus();
+
+        protected override string GenerateDescription() =>
+            "Can lose at most 1 health per stack this turn; any more is ignored. Refills at the start of each of its turns.";
     }
 }

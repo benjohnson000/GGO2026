@@ -10,5 +10,8 @@ namespace ggo2026
     public class DreadStatusSO : StatusDataSO
     {
         public override StatusEffect CreateEffect() => new DreadStatus();
+
+        protected override string GenerateDescription() =>
+            "At the end of its turn, dies if its health is at or below its stacks.";
     }
 }

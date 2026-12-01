@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using benjohnson;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -54,6 +55,13 @@ namespace ggo2026
         [Tooltip("Optional. Transition for both buttons. Empty uses the SceneController's default.")]
         [SerializeField] private TransitionInfoSO transition;
 
+        [Header("New Game+")]
+        [Tooltip("After the first win the New Run button reads this and carries the run on into New Game+ (loading the New Run Scene without resetting the run).")]
+        [SerializeField] private string newGamePlusLabel = "New Game+";
+
+        [Tooltip("Optional. The New Run button's label. Defaults to the first TMP text under the button.")]
+        [SerializeField] private TMP_Text newRunLabel;
+
         [Header("Top Bar")]
         [Tooltip("Optional. Slid out as the end screen comes in.")]
         [SerializeField] private TopBar topBar;
@@ -61,6 +69,8 @@ namespace ggo2026
         private readonly List<EndScreenStatRow> rows = new List<EndScreenStatRow>();
         private Coroutine reveal;
         private bool leaving;
+        private bool offersNewGamePlus;
+        private string newRunText;
 
         /// <summary>True from <see cref="Show"/> until the screen is left.</summary>
         public bool IsShown { get; private set; }
@@ -75,6 +85,9 @@ namespace ggo2026
             if (rowTemplate == null) Debug.LogError($"{name}: EndScreen needs a Row Template assigned.", this);
             if (rowTemplate != null && rowTemplate.gameObject == gameObject) Debug.LogError($"{name}: the Row Template must be its own object.", this);
             if (rowTemplate != null && rowTemplate.gameObject.scene.IsValid()) rowTemplate.gameObject.SetActive(false);
+
+            if (newRunLabel == null && newRunButton != null) newRunLabel = newRunButton.GetComponentInChildren<TMP_Text>(true);
+            if (newRunLabel != null) newRunText = newRunLabel.text;
 
             // Hidden at once: the panels are laid out where they rest, and MenuPanel slides them in from there.
             HideImmediate(victoryCard);
@@ -113,6 +126,11 @@ namespace ggo2026
             else Debug.LogWarning($"{name}: no PlayerRunStats found, so the end screen has no stats.", this);
 
             if (topBar != null) topBar.HideForRunEnd();
+
+            // The first win offers New Game+ in place of New Run; the second (or any loss) ends the run for good.
+            RunEncounters run = RunEncounters.instance;
+            offersNewGamePlus = playerWon && run != null && run.CanStartNewGamePlus;
+            if (newRunLabel != null) newRunLabel.text = offersNewGamePlus ? newGamePlusLabel : newRunText;
 
             MenuPanel.SetShown(playerWon ? defeatCard : victoryCard, false);
             MenuPanel.SetShown(playerWon ? victoryCard : defeatCard, true);
@@ -209,7 +227,54 @@ namespace ggo2026
 
         private void OnMainMenuClicked() => Leave(mainMenuScene);
 
-        private void OnNewRunClicked() => Leave(newRunScene);
+        private void OnNewRunClicked()
+        {
+            if (offersNewGamePlus) ContinueIntoNewGamePlus();
+            else Leave(newRunScene);
+        }
+
+        /// <summary>
+        /// Carries the run on into New Game+: picks the second set of enemies, restarts the stats, hides this screen and
+        /// loads <see cref="newRunScene"/> without reloading the UI scene, so deck, charms, health and coins are kept.
+        /// </summary>
+        private void ContinueIntoNewGamePlus()
+        {
+            if (leaving) return;
+
+            SceneController scenes = SceneController.instance;
+            if (scenes == null)
+            {
+                Debug.LogError($"{name}: no SceneController found, so '{newRunScene}' can't load. Press Play from PersistentScene.", this);
+                return;
+            }
+            if (scenes.IsTransitioning) return;
+
+            RunEncounters run = RunEncounters.instance;
+            if (run == null || !run.CanStartNewGamePlus)
+            {
+                Leave(newRunScene);
+                return;
+            }
+
+            run.StartNewGamePlus();
+            PlayerRunStats stats = PlayerRunStats.instance;
+            if (stats != null) stats.Resume();
+
+            if (reveal != null) StopCoroutine(reveal);
+            reveal = null;
+            offersNewGamePlus = false;
+            IsShown = false;
+            SetButtonsInteractable(false);
+
+            MenuPanel.SetShown(victoryCard, false);
+            MenuPanel.SetShown(defeatCard, false);
+            MenuPanel.SetShown(statsPanel, false);
+            MenuPanel.SetShown(buttonsPanel, false);
+            HideButtonAnimated(mainMenuButton);
+            HideButtonAnimated(newRunButton);
+
+            scenes.LoadEnvironment(newRunScene, transition);
+        }
 
         /// <summary>Loads <paramref name="sceneName"/>, reloading this object's scene (the run's state) under the transition.</summary>
         private void Leave(string sceneName)
@@ -245,6 +310,12 @@ namespace ggo2026
         private static void HideButton(Button button)
         {
             if (button != null && button.TryGetComponent(out MenuPanel panel)) panel.HideImmediate();
+        }
+
+        /// <summary>Slides out a button that has its own MenuPanel. Buttons without one hide with their panel.</summary>
+        private static void HideButtonAnimated(Button button)
+        {
+            if (button != null && button.TryGetComponent(out MenuPanel panel)) panel.Hide();
         }
 
         private static void HideImmediate(GameObject target)

@@ -69,6 +69,12 @@ namespace ggo2026
         /// </summary>
         public virtual int ModifyLaserCount(Combat combat, int count) => count;
 
+        /// <summary>
+        /// A bomb tile the owner (the player) holds is exploding with <paramref name="radius"/> (1 = 3x3). Returns the
+        /// radius to use, e.g. more for a charm. Not run for explosions a charm fires. Also runs for tooltips, so no side effects.
+        /// </summary>
+        public virtual int ModifyExplosionRadius(Combat combat, int radius) => radius;
+
         public virtual void OnDamageDealt(Combat combat, DamageEvent damageEvent) { }
 
         public virtual void OnBlockChanged(Combat combat, BlockChangedEvent blockEvent) { }

@@ -115,7 +115,8 @@ thing hovered.
 - **Status icons:** `StatusIconView` is a source and adds a `TooltipTrigger` to itself in `Init` (one already on
   the prefab is used instead). Its tooltip is the status's card.
 - **Statuses** are keywords: `StatusDataSO.BuildCard` shows the name, "Buff" or "Debuff", the icon and colour, and
-  `description`. It is virtual, so a status subclass can add its tuning values to the text.
+  `Description` (the asset's text, or one written from its settings by `GenerateDescription()` when that is empty;
+  see [Combat › Statuses](Combat.md#statuses)). `BuildCard` is virtual too.
 - **Tiles on the board:** `BoardView` shows a tile's tooltip beside its cell, with live numbers (see
   [Board View › Tile tooltips](BoardView.md#tile-tooltips)).
 - **Tiles in UI** (tile choice cards, the deck screen, anything drawn with a `TileImage`): `TileImage` is a source

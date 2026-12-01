@@ -261,6 +261,18 @@ namespace ggo2026
             return Mathf.Max(1, count);
         }
 
+        /// <summary>
+        /// Radius a bomb tile of <paramref name="combatant"/>'s (the player's) explodes with: <paramref name="radius"/>
+        /// after its listeners' <see cref="CombatListener.ModifyExplosionRadius"/> (charms), at least 1. Changes nothing.
+        /// </summary>
+        public int GetExplosionRadius(Combatant combatant, int radius)
+        {
+            if (!IsInFight(combatant)) return Mathf.Max(1, radius);
+
+            foreach (CombatListener listener in GetListenersOwnedBy(combatant, previewBuffer)) radius = listener.ModifyExplosionRadius(this, radius);
+            return Mathf.Max(1, radius);
+        }
+
         internal void ResolveDamage(DamageInfo damage)
         {
             Combatant target = damage.Target;

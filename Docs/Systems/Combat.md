@@ -138,6 +138,7 @@ and `ChangeCountdownAction`), so statuses such as stun and charms can change it.
 | `ModifyHealthLost(combat, damage, healthLost)` | Target's listeners | Cap the health a hit costs, after block (Damage Cap, Interrupt without overkill). Can only lower it. Skipped for hits on a dead enemy. Also runs for previews |
 | `ModifySwapsPerTurn(combat, swaps)` | Owner's listeners (the player) | Charms that give more swaps per turn. Read by `Combat.GetSwapsPerTurn` at each turn start |
 | `ModifyLaserCount(combat, count)` | Owner's listeners (the player) | Charms that make laser tiles fire more lasers. Read by `Combat.GetLaserCount` when a `LaserEffect` on a tile fires (not one a charm fires) and in its tooltip |
+| `ModifyExplosionRadius(combat, radius)` | Owner's listeners (the player) | Charms that make bomb tiles explode wider. Read by `Combat.GetExplosionRadius` (at least 1) when an `ExplosionEffect` on a tile fires (not one a charm fires) and in its tooltip |
 | `OnDamageDealt`, `OnBlockChanged`, `OnHealed`, `OnStatusChanged`, `OnTurnStarted`, `OnTurnEnded`, `OnSwapEnded`, `OnCountdownChanged`, `OnIntentChanged`, `OnCombatantDied` | Every listener | Triggers. Check `Owner` |
 | `OnFightStarted(combat)` | Every listener (the player's first) | Once per fight, from `Encounter.Begin` (`StartFightAction`), after starting statuses, before the first intent |
 | `OnMatch(combat, MatchEvent)`, `OnTileDestroyed(combat, TileDestroyedEvent)` | Every listener (the player's first) | Board triggers, called by the `Board` through `Combat.NotifyMatch` / `NotifyTileDestroyed` as it logs those events. Not once the fight is over. See [Charms](Charms.md#hooks) |
@@ -170,7 +171,13 @@ public override void OnDamageDealt(Combat combat, DamageEvent e)
   returns true, nothing is applied and no `StatusChangedEvent` is logged for it.
 - To add a status with behaviour, subclass `StatusDataSO` and give it serialized tuning fields, then override
   `CreateEffect()` to return your own `StatusEffect` subclass, which overrides the hooks it needs. Copy
-  `PoisonStatusSO` / `PoisonStatus`.
+  `PoisonStatusSO` / `PoisonStatus`. Also override `GenerateDescription()` to write its tooltip text from those
+  fields (`StacksText` and `PercentChangeText` help).
+- **Description:** `StatusDataSO.Description` is the asset's `description`, or `GenerateDescription()` when that is
+  empty, so tooltips follow the tuning values (e.g. Vulnerable's multiplier, Poison's tick type and decay). Every
+  built-in status writes its own; a plain status has none. To edit the text, right-click the asset's Inspector
+  header › **Fill Description From Settings**, which copies it into `description` (undoable), then change it there.
+  Clear the field to go back to the generated text.
 
 ### Poison
 
@@ -510,7 +517,7 @@ The root's size and scale set the space each icon takes. Its anchors, pivot and 
   and shrink out at 0. Whatever is active at `Bind` appears without animating.
 - **Timing:** icons change when the `EncounterView` queue shows the event, not when the rules resolve.
 - **Tooltip:** hovering an icon shows the status's [tooltip](Tooltips.md) card (name, Buff or Debuff, icon,
-  `StatusDataSO.description`). The view adds a `TooltipTrigger` to itself unless the prefab has one; `iconImage`
+  `StatusDataSO.Description`). The view adds a `TooltipTrigger` to itself unless the prefab has one; `iconImage`
   must be a raycast target.
 
 Icons hang from the row rect's top centre, so move that rect to move them. On `StatusRowView`:
@@ -567,7 +574,7 @@ To set it up: under `Canvas › TopBarMenu`, add a `TextMeshPro - Text (UI)` obj
 - A full shared board/combat timeline. Tile effects' combat events already play as their tile disappears,
   and their changes fly as projectiles. Enemy turn events still show instantly.
 - A charm that turns off health carry-over (the inspector's `PlayerHealth.carryOver` does it for now).
-- Status tooltips (`StatusDataSO.description` is not shown yet) and damage numbers.
+- Damage numbers.
 - Enemy intent text shows the base attack, not the amount after Strength, Weak and Vulnerable.
 - Feedback when Artifact negates a debuff, beyond the Artifact icon losing a stack.
 - Health bar overlays for damage that isn't at turn start (other than per-swap poison).

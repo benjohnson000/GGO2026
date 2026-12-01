@@ -24,5 +24,13 @@ namespace ggo2026
         public bool IgnoresBlock => ignoresBlock;
 
         public override StatusEffect CreateEffect() => new PoisonStatus(this);
+
+        protected override string GenerateDescription()
+        {
+            string when = tickType == StatusTickType.PerSwap ? "After every swap" : "At the start of its turn";
+            string block = ignoresBlock ? ", ignoring block" : "";
+            string decay = stacksLostPerTick > 0 ? $", then loses {StacksText(stacksLostPerTick)}" : ". Never wears off";
+            return $"{when}, loses 1 health per stack{block}{decay}.";
+        }
     }
 }

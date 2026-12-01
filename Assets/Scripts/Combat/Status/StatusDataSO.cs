@@ -24,7 +24,8 @@ namespace ggo2026
         [ColorUsage(false)]
         [SerializeField] private Color barColour = Color.white;
 
-        [Tooltip("Shown in the status's tooltip. TextMesh Pro rich text is allowed.")]
+        [Tooltip("Shown in the status's tooltip. TextMesh Pro rich text is allowed. Leave empty to use text written from " +
+                 "the status's settings (right-click the asset's header › Fill Description From Settings to copy it here and edit it).")]
         [TextArea]
         [SerializeField] private string description;
 
@@ -35,7 +36,8 @@ namespace ggo2026
         public bool IsDebuff => isDebuff;
         public Sprite Icon => icon;
         public Color Colour => colour;
-        public string Description => description;
+        /// <summary>The asset's description, or <see cref="GenerateDescription"/> when it has none.</summary>
+        public string Description => string.IsNullOrEmpty(description) ? GenerateDescription() : description;
 
         /// <summary>This status's band on the health bar. Always opaque, because the bar's layers overlap.</summary>
         public Color BarColour
@@ -51,14 +53,40 @@ namespace ggo2026
         /// <summary>Creates the runtime effect. <see cref="Combat"/> sets its data, owner and stacks afterwards.</summary>
         public virtual StatusEffect CreateEffect() => new StatusEffect();
 
-        /// <summary>The status's tooltip card: name, Buff or Debuff, icon and description.</summary>
+        /// <summary>The status's tooltip card: name, Buff or Debuff, icon and <see cref="Description"/>.</summary>
         public virtual void BuildCard(TooltipCard card)
         {
             card.Title = DisplayName;
             card.Subtitle = isDebuff ? "Debuff" : "Buff";
-            card.Body = description;
+            card.Body = Description;
             card.Icon = icon;
             card.IconColour = colour;
+        }
+
+        /// <summary>
+        /// Tooltip text written from this status's settings, used when the asset has no description. Subclasses describe
+        /// their own behaviour and tuning values; a plain status has none, so it returns null.
+        /// </summary>
+        protected virtual string GenerateDescription() => null;
+
+        /// <summary>"1 stack" or "N stacks".</summary>
+        protected static string StacksText(int stacks) => stacks == 1 ? "1 stack" : $"{stacks} stacks";
+
+        /// <summary>A multiplier as a change, e.g. 1.5 → "50% more", 0.75 → "25% less".</summary>
+        protected static string PercentChangeText(float multiplier)
+        {
+            int percent = Mathf.RoundToInt(Mathf.Abs(multiplier - 1f) * 100f);
+            return $"{percent}% {(multiplier >= 1f ? "more" : "less")}";
+        }
+
+        [ContextMenu("Fill Description From Settings")]
+        private void FillDescriptionFromSettings()
+        {
+#if UNITY_EDITOR
+            UnityEditor.Undo.RecordObject(this, "Fill Description From Settings");
+            description = GenerateDescription();
+            UnityEditor.EditorUtility.SetDirty(this);
+#endif
         }
     }
 }

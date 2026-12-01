@@ -12,5 +12,8 @@ namespace ggo2026
         public StatusDataSO Strength => strength;
 
         public override StatusEffect CreateEffect() => new RitualStatus(this);
+
+        protected override string GenerateDescription() =>
+            $"At the start of its turn, gains 1 {(strength != null ? strength.DisplayName : "Strength")} per stack.";
     }
 }

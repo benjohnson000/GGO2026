@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ac458841813cd54ea9f86ada1724a7d, type: 3}
+  m_Name: Stack of Pancakes
+  m_EditorClassIdentifier: ggo2026::ggo2026.TurnStartMaxHealthCharmSO
+  displayName: 
+  icon: {fileID: -4460820767154584950, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
+  pulseOnTrigger: 1
+  description: 
+  maxHealth: 4
+  uses: 5

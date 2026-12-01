@@ -75,6 +75,12 @@ namespace ggo2026
             Stats.Finish(playerWon, Now, deckSize, charmCount);
         }
 
+        /// <summary>Carries the run on after <see cref="Finish"/> (New Game+); see <see cref="RunStats.Resume"/>.</summary>
+        public void Resume()
+        {
+            Stats?.Resume(Now);
+        }
+
         private void OnCoinsChanged(int oldAmount, int newAmount)
         {
             Stats.RecordCoins(oldAmount, newAmount);

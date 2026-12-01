@@ -10,5 +10,7 @@ namespace ggo2026
     public class BeatOfDeathStatusSO : StatusDataSO
     {
         public override StatusEffect CreateEffect() => new BeatOfDeathStatus();
+
+        protected override string GenerateDescription() => "After every swap, loses 1 health per stack, ignoring block.";
     }
 }

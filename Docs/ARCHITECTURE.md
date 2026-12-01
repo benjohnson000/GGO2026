@@ -134,7 +134,8 @@ Built:
 - Run encounters: 5 levels, each a random enemy from that level's group in an `EncounterPoolSO`, rolled at the
   start by `RunEncounters` (UI scene). See [Encounter › Run encounters](Systems/Encounter.md#run-encounters).
 - Run end: a loss or the last win opens the end screen (victory/defeat card, configurable run stats, Main Menu and
-  New Run, which reload the UI scene to reset the run). See [Run End](Systems/RunEnd.md).
+  New Run, which reload the UI scene to reset the run). After the first victory New Run becomes New Game+, which
+  keeps the run and loads the Game scene against a second set of enemies. See [Run End](Systems/RunEnd.md).
 - Infrastructure: scene loading, transitions, input, audio managers, save/load.
 
 Not built yet (see [DESIGN.md â€º Open Questions](DESIGN.md#open-questions) before starting any of these):

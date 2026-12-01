@@ -209,6 +209,7 @@ GameObject:
   - component: {fileID: 1461706916}
   - component: {fileID: 1461706915}
   - component: {fileID: 1461706914}
+  - component: {fileID: 1461706917}
   m_Layer: 0
   m_Name: MusicManager
   m_TagString: Untagged
@@ -343,6 +344,25 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1461706917
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1461706913}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0a8af56702b789488a0762a7b910b3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ggo2026::benjohnson.MusicPlaylist
+  tracks:
+  - {fileID: 8300000, guid: 3a3fb1a8f3ec4ef4a8207d902044bc8d, type: 3}
+  - {fileID: 8300000, guid: ca567d4b6a3dc51418d0495759afae98, type: 3}
+  - {fileID: 8300000, guid: dd0944c2145c5924eb0a3a6edad9fd29, type: 3}
+  trackVolume: 1
+  loopPlaylist: 1
+  playOnStart: 1
 --- !u!1 &1941806149
 GameObject:
   m_ObjectHideFlags: 0

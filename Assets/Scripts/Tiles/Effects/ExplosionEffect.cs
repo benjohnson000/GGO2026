@@ -23,7 +23,9 @@ namespace ggo2026
 
         public override void Describe(EffectDescriber describer)
         {
-            int size = radius * 2 + 1;
+            // Live size, after charms such as Bomb Radius.
+            int live = describer.Combat != null ? describer.Combat.GetExplosionRadius(describer.Owner, radius) : radius;
+            int size = live * 2 + 1;
             describer.AddLine($"Destroy the {size}x{size} area around it.");
         }
 
@@ -32,6 +34,9 @@ namespace ggo2026
             Board board = context.Board;
             Vector2Int origin = context.Cell;
             List<Vector2Int> targets = new List<Vector2Int>();
+
+            // Charms (ModifyExplosionRadius) change only explosions from tiles, not those a charm fires (no tile).
+            int radius = context.Tile != null && context.Combat != null ? context.Combat.GetExplosionRadius(context.Owner, this.radius) : this.radius;
 
             for (int x = -radius; x <= radius; x++)
             {

@@ -178,6 +178,9 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 - Decided: **the run ends** when the player dies (defeat) or wins the last encounter (victory). An end screen then
   shows a victory or defeat card, stats from the run (which ones is configurable), and Main Menu / New Run buttons.
   The last win goes straight to the end screen, with no reward screen.
+- Decided: **New Game+.** After the first victory the New Run button becomes **New Game+**: the run carries on (deck,
+  charms, health, coins kept) against a second set of 5 encounters. There is no New Game++: the second victory ends the
+  run with a normal New Run button. The main menu has been cut for time; only New Run remains on the end screen.
 
 ### Health, block and statuses
 
@@ -316,6 +319,12 @@ Enemy powers (mostly on enemies, adapted to match-3):
 - **Spark Plug:** at the end of your turn, deal 2 damage.
 - **Turn Start Max Health:** at the start of your turn, gain 1 max HP. 10 uses for the whole run; the icon counts down the uses left.
 - **Extra Swaps:** get 1 more swap each turn.
+- **Long Shot:** if a swap's own matches clear 6+ tiles, gain 1 swap this turn. Cascades don't count, only the swap's initial matches.
+- **Second Wind:** your last swap each turn deals double damage. (A multiplier, which the design goals usually avoid; chosen deliberately.)
+- **Momentum:** each cascade after the first in a swap deals 1 damage.
+- **Interest:** after each fight, gain 1 coin per 10 coins you hold. Nothing while in debt.
+- **Slingshot:** every 3rd turn, shoot 1 arrow at a tile with an effect.
+- **Bomb Radius:** bomb explosions reach 1 tile further (3x3 becomes 5x5).
 - **Max Health:** raise your max health by 10 (and heal 10).
 - **IOU:** you can spend up to 50 coins more than you have (go into debt). Coins gained later pay it off.
 

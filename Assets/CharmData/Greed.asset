@@ -17,4 +17,4 @@ MonoBehaviour:
   pulseOnTrigger: 1
   description: 
   damagePerCoin: 2
-  coinProjectile: {fileID: 0}
+  coinProjectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}

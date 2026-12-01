@@ -15,4 +15,4 @@ MonoBehaviour:
   tile: {fileID: 0}
   tileCount: 1
   charm: {fileID: 11400000, guid: e91d6b5494950c14890caccd7b53e0b9, type: 2}
-  price: 50
+  price: 150

@@ -13,5 +13,8 @@ namespace ggo2026
         public int StacksLostPerTick => stacksLostPerTick;
 
         public override StatusEffect CreateEffect() => new RegenStatus(this);
+
+        protected override string GenerateDescription() =>
+            $"At the start of its turn, heals 1 health per stack, then loses {StacksText(stacksLostPerTick)}.";
     }
 }

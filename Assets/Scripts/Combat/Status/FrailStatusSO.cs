@@ -13,5 +13,8 @@ namespace ggo2026
         public float BlockGainedMultiplier => blockGainedMultiplier;
 
         public override StatusEffect CreateEffect() => new FrailStatus(this);
+
+        protected override string GenerateDescription() =>
+            $"Gains {PercentChangeText(blockGainedMultiplier)} block.{DurationText}";
     }
 }

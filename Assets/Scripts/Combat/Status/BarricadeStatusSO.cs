@@ -7,5 +7,7 @@ namespace ggo2026
     public class BarricadeStatusSO : StatusDataSO
     {
         public override StatusEffect CreateEffect() => new BarricadeStatus();
+
+        protected override string GenerateDescription() => "Block is not removed at the start of each turn.";
     }
 }

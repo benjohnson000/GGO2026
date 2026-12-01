@@ -284,7 +284,7 @@ See [Charms › Firing combat effects](Charms.md#firing-combat-effects).
 | `LineClearActivatedEvent` | + `Axis` | Subclass for `LineClearEffect` |
 | `ColourBombActivatedEvent` | + `Colour` | Subclass for `ColourBombEffect`. `None` = whole board |
 | `LaserActivatedEvent` | – | Subclass for `LaserEffect`. `Targets` are the cells shot, nearest first |
-| `ExplosionActivatedEvent` | + `Radius` | Subclass for `ExplosionEffect`. `Targets` run from the centre outward, ring by ring |
+| `ExplosionActivatedEvent` | + `Radius` | Subclass for `ExplosionEffect`. `Radius` is the one used, after charms (`Combat.GetExplosionRadius`, for tile bombs only). `Targets` run from the centre outward, ring by ring |
 | `CoinsGainedEvent` | + `Amount` | Subclass for `GainCoinsEffect`. Already added to `Board.Coins` |
 | `ComboCreatedEvent` | `Tile`, `Cell`, `Group` | A match made a combo tile, after all of the step's destroys and before gravity |
 | `TileMovedEvent` | `Tile`, `From`, `To` | A tile falls during gravity |

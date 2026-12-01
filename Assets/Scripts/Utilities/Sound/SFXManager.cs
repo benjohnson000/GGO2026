@@ -52,6 +52,9 @@ namespace benjohnson
             Play(profile, pitch, position);
         }
 
+        /// <summary>Master SFX volume, 0 to 1.</summary>
+        public float Volume => volume;
+
         /// <summary>Master SFX volume. Applies to sounds started after the change.</summary>
         public void SetVolume(float volume)
         {
