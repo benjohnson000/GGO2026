@@ -2,7 +2,8 @@
     "name": "ggo2026.Editor",
     "rootNamespace": "ggo2026",
     "references": [
-        "ggo2026"
+        "ggo2026",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

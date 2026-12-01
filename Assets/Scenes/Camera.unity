@@ -209,10 +209,10 @@ Camera:
   m_LensShift: {x: 0, y: 0}
   m_NormalizedViewPortRect:
     serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
+    x: 0.00072780205
+    y: 0.036082473
+    width: 0.9985444
+    height: 0.92783505
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 60
@@ -308,7 +308,7 @@ MonoBehaviour:
   m_AssetsPPU: 16
   m_RefResolutionX: 640
   m_RefResolutionY: 360
-  m_CropFrame: 0
+  m_CropFrame: 2
   m_GridSnapping: 2
   m_FilterMode: 0
   m_UpscaleRT: 0
