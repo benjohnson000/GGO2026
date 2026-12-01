@@ -160,8 +160,14 @@ namespace ggo2026
             }
 
             int healthBefore = health;
+            int maxBefore = maxHealth;
             switch (combatEvent)
             {
+                case MaxHealthChangedEvent maxChanged:
+                    maxHealth = maxChanged.NewMaxHealth;
+                    health = maxChanged.HealthAfter;
+                    if (healthBar != null) healthBar.SetMaxHealth(maxHealth);
+                    break;
                 case DamageEvent damage:
                     health = damage.HealthAfter;
                     block = damage.BlockAfter;
@@ -199,7 +205,7 @@ namespace ggo2026
             }
 
             Refresh();
-            if (health != healthBefore) HealthShown?.Invoke(health, maxHealth);
+            if (health != healthBefore || maxHealth != maxBefore) HealthShown?.Invoke(health, maxHealth);
         }
 
         /// <summary>Effects have resolved: lets the health bar's underfill catch up.</summary>

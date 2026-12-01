@@ -110,7 +110,12 @@ namespace ggo2026
             if (!pool.HasFillerTiles) Debug.LogWarning($"{name}: {config.name} has no valid filler tiles, so fillers use plain tiles of a random colour.", config);
             BuildDeck().AddTo(pool);
 
-            Board = new Board(config.Width, config.Height, pool, rng, new ComboTable(config.ComboRules));
+            // Charms may grow the board (e.g. Board Size).
+            Vector2Int size = new Vector2Int(config.Width, config.Height);
+            PlayerCharms charms = PlayerCharms.instance;
+            if (charms != null) size = charms.GetBoardSize(size);
+
+            Board = new Board(size.x, size.y, pool, rng, new ComboTable(config.ComboRules));
             // EncounterView builds its Combat in Awake, so it is ready here.
             if (encounter != null) Board.Combat = encounter.Combat;
             TryConnectCoins();
@@ -151,6 +156,7 @@ namespace ggo2026
         {
             if (events == null || events.Count == 0) return;
 
+            RecordStats(events);
             // Tiles are about to move and pop, so a tile's tooltip would point at the wrong place.
             ClearHover();
             pendingEvents = events;
@@ -198,13 +204,22 @@ namespace ggo2026
                 if (settings.FinaleStartDelay > 0f) yield return new WaitForSeconds(settings.FinaleStartDelay);
 
                 finaleGap = settings.FinaleInterval;
-                yield return PlayBoardEvents(Board.ResolveFinale());
+                List<BoardEvent> finale = Board.ResolveFinale();
+                RecordStats(finale);
+                yield return PlayBoardEvents(finale);
                 while (encounter.IsPlaying) yield return null;
             }
 
             // Only here is the whole chain over: the encounter's queue also empties between cascades.
             // After a win this is also what opens the reward screen.
             if (encounter != null) encounter.Settle();
+        }
+
+        /// <summary>Counts a board operation's events towards the run's stats (<see cref="PlayerRunStats"/>), once, as it resolves.</summary>
+        private static void RecordStats(List<BoardEvent> events)
+        {
+            PlayerRunStats stats = PlayerRunStats.instance;
+            if (stats != null) stats.RecordBoard(events);
         }
 
         private bool ShouldPlayFinale()

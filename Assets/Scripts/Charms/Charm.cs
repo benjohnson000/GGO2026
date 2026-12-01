@@ -56,6 +56,15 @@ namespace ggo2026
         }
 
         /// <summary>
+        /// The player won this fight and all of it has played out, the victory finale included, so the enemy's
+        /// <see cref="Combatant.Health"/> is final (below 0 by the overkill). Called once by <see cref="EncounterView"/>,
+        /// just before the rewards or end screen open. Not a <see cref="CombatListener"/> trigger: the fight is over, so
+        /// only queue things that still work, such as <see cref="Trigger"/> and <see cref="GainCoins"/>. The caller
+        /// resolves the queue and shows the result.
+        /// </summary>
+        public virtual void OnVictory(Combat combat) { }
+
+        /// <summary>
         /// Asks the board to fire <paramref name="effect"/> (e.g. a <see cref="LaserEffect"/>) as if from this charm. The
         /// board fires it once the tile effects it is resolving have fired, before tiles fall, and the view sends its
         /// projectiles from the charm's icon, tinted <paramref name="colour"/>. The effect has no tile

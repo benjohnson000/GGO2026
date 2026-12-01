@@ -17,7 +17,7 @@ Everything resets each time the scene loads.
 | `DeckPickerItemView` | One copy (on the `DeckPickerItem` prefab): `button`, `tileImage`, `selectedMark` |
 | `ColourPickerScreen` | One button per colour (`colourButtons`: colour + button), and Cancel |
 | `ShopScreen` | One `ShopItemView` per item on sale; Leave closes it. Buying spends coins, adds tiles to the deck (flying to the deck icon) or gives the charm. Unaffordable items are greyed out and update as coins change. Animated open and close; see [Shop animation](#shop-animation) |
-| `ShopItemView` | One item (on the `ShopItem` prefab): `button`, `tileView` (a `TileCountView`: the tile and its copies), `charmView` (a `CharmIconView`, which shows the charm's tooltip), `priceText`, optional `soldRoot`. Only the view matching the item is shown |
+| `ShopItemView` | One item (on the `ShopItem` prefab): `button`, `tileView` (a `TileCountView`: the tile and its copies), `charmView` (a `CharmIconView`, which shows the charm's tooltip), `priceText`, optional `soldRoot`. Only the view matching the item is shown. `Price` is what it costs here, set by the shop (`Bind`, `SetPrice`) |
 | `ShopItemSO` | **Create › GGO2026 › Events › Shop Item**. A `tile` (× `tileCount`) **or** a `charm`, and a `price` |
 
 ## Events
@@ -27,7 +27,7 @@ Purge, Recolor and Treasure still work and can be added back to `events`.
 
 | Event | Asset | Tuning | What it does |
 |---|---|---|---|
-| Rest | `RestEventSO` | `healPercent` (0.3), `resultFormat` | Heals that share of max health (rounded up) through `PlayerHealth`, then shows the result. Only offered below max health |
+| Rest | `RestEventSO` | `healPercent` (0.3), `resultFormat` | Heals that share of max health (rounded up), plus held charms' bonuses (`PlayerCharms.GetRestHeal`, e.g. Rest Heal), through `PlayerHealth`, then shows the result. Only offered below max health |
 | Shop | `ShopEventSO` (`Assets/EventData/Shop.asset`) | `items` (`ShopItemSO`s, tiles and charms mixed), `tileCount` (4), `charmCount` (2) | Stocks up to `tileCount` different random tile items, then up to `charmCount` different random charm items (fewer if the list runs out). Charms the player holds aren't stocked, and a charm is never stocked twice. Not offered if it would stock nothing |
 | Purge | `PurgeEventSO` | `maxTiles` (3), titles | Deck picker; the selected copies are removed |
 | Recolor | `RecolorEventSO` | `maxTiles` (5), titles | Colour picker, then deck picker (coloured tiles not already that colour); the selected copies are recoloured |
@@ -37,6 +37,8 @@ Purge, Recolor and Treasure still work and can be added back to `events`.
 - **Done once:** an event that finishes is gone until the next visit. Leaving the shop counts, even with nothing
   bought. Cancelling the deck picker (Purge) or the colour picker (Recolor) keeps the event available. Cancelling
   Recolor's tile picker goes back to its colour picker.
+- **Shop prices** are each item's `price` after held charms' discounts (`PlayerCharms.GetShopPrice`, e.g. Shop
+  Discount). Buying a charm re-prices the unsold items, so a discount charm bought in the shop applies at once.
 - **Rest at full health:** not shown. Its `CanOffer` is checked each time the cards are shown.
 - **Recoloured tiles** are runtime copies of the original asset (`TileDataSO.CreateRecoloured(colour)`), one per
   tile and colour, so the deck menu still groups them. `Original` gives back the asset. They are not saved assets,
@@ -131,6 +133,6 @@ that gets shown and hidden. Add a `MenuPanel` to each panel to make it slide.
 
 ## Not built yet
 
-- Event art and descriptions, prices balanced against coin income, sale prices or removal services in the shop.
+- Event art and descriptions, prices balanced against coin income, removal services in the shop.
 - Showing the player's health outside fights (the Rest result shows it).
 - A map; the next fight is the run's next encounter (see [Encounter › Run encounters](Encounter.md#run-encounters)).

@@ -29,6 +29,15 @@ namespace ggo2026
         /// </summary>
         public ProjectileStyleSO Projectile => projectile;
 
+        // Kept for serialization ([SerializeReference] and the inspector make effects with no arguments).
+        protected TileEffect() { }
+
+        /// <summary>For effects built in code (e.g. a charm's), with their projectile style set up front.</summary>
+        protected TileEffect(ProjectileStyleSO projectile)
+        {
+            this.projectile = projectile;
+        }
+
         /// <summary>
         /// False for effects that never send a projectile (e.g. line clears, which draw their own blast), so the
         /// inspector hides <see cref="Projectile"/>. Override to return false when an effect neither queues combat

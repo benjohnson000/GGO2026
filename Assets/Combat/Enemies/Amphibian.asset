@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19812434ab29fac40953d3c1eda46696, type: 3}
+  m_Name: Amphibian
+  m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
+  displayName: 
+  maxHealth: 80
+  swapsPerTurn: 4
+  startingStatuses: []
+  poses:
+    idle: {fileID: 1066862841, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attack: {fileID: 1929729706, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    hurt: {fileID: 1190597271, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    defeated: {fileID: 854055150, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attackDuration: 0.4
+    hurtDuration: 0.4
+  intents:
+  - label: Buff
+    actions:
+    - action: {fileID: 11400000, guid: ba7c575d20bc7304b8b3be1678da325e, type: 2}
+      amount: 4
+      hits: 0
+      status: {fileID: 11400000, guid: eb23c1cadf70de042b3c0672e2a2dff2, type: 2}
+    - action: {fileID: 11400000, guid: ebce6fbe9b9b87d4c94012201c4db889, type: 2}
+      amount: 15
+      hits: 0
+      status: {fileID: 11400000, guid: eb23c1cadf70de042b3c0672e2a2dff2, type: 2}
+  - label: Poison
+    actions:
+    - action: {fileID: 11400000, guid: 5a4e0fcc567ae25448deb56e34afcd4a, type: 2}
+      amount: 8
+      hits: 0
+      status: {fileID: 11400000, guid: 9af358971d8aba34c9bfd33072d2ddae, type: 2}
+    - action: {fileID: 11400000, guid: ebce6fbe9b9b87d4c94012201c4db889, type: 2}
+      amount: 11
+      hits: 0
+      status: {fileID: 11400000, guid: 9af358971d8aba34c9bfd33072d2ddae, type: 2}
+  - label: Attack
+    actions:
+    - action: {fileID: 11400000, guid: e75ca68cf80352343a58d780e211d068, type: 2}
+      amount: 3
+      hits: 5
+      status: {fileID: 11400000, guid: 9af358971d8aba34c9bfd33072d2ddae, type: 2}
+  startupIntents:
+  - label: Buff
+  - label: Poison
+  interruptIntents: []
+  randomIntents:
+  - intent:
+      label: Attack
+    weight: 2
+  - intent:
+      label: Poison
+    weight: 1
+  rewards:
+  - rid: 6786465078062088274
+  references:
+    version: 2
+    RefIds:
+    - rid: 6786465078062088274
+      type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
+      data:
+        min: 400
+        max: 450
+        icon: {fileID: 0}

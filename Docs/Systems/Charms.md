@@ -9,7 +9,7 @@ so it uses the same modifier and trigger hooks as statuses, plus board triggers 
 | `CharmDataSO` | A charm's asset: name, icon, description, `pulseOnTrigger`. Subclass it for behaviour. A tooltip keyword |
 | `CharmBoardEffect` | A tile effect a charm asked the board to fire (`FireBoardEffect`), held by `Combat` until the board takes it |
 | `Charm` | Its behaviour in one fight. A `CombatListener` with `Data`, `Context`, `Trigger(combat)`, `SetCounter(combat, value)`, `GainCoins(combat, amount)` and `FireBoardEffect(…)` |
-| `CharmContext` | Run data a charm may read: `Deck`, `Coins` (either can be null) |
+| `CharmContext` | Run data a charm may read: `Deck`, `Coins`, `Health` (`PlayerHealth`), `Charms` (`PlayerCharms`, for run-wide [uses](#counters)). Any can be null. `OnGained`/`OnLost` may change them outside fights |
 | `PlayerCharms` | Singleton in the UI scene. Owns the run's charms and makes each fight's `Charm`s |
 | `CharmTriggeredAction`, `CharmTriggeredEvent` | "This charm did something", so its icon flashes in order with the fight |
 | `CharmCounterAction`, `CharmCounterChangedEvent` | "This charm's counter is now N", so its icon's count updates in order with the fight |
@@ -45,6 +45,18 @@ Everything on [`CombatListener`](Combat.md#listeners), including these added for
 Board triggers stop once the fight is over, so the [victory finale](Board.md#victory-finale) sets off nothing. They
 also run during a fallback reshuffle's cascades, like any match.
 
+`OnTurnEnded` for the player runs while the enemy's `IntentCountdown` still holds the swaps they left unused (0 after
+their last swap, more after End Turn); `Encounter` sets it to 0 just after. Lazy Shift reads it there.
+
+Beyond the listener hooks, `Charm` and `CharmDataSO` have these:
+
+| Hook | Runs | Use |
+|---|---|---|
+| `Charm.OnVictory(combat)` | Once per won fight, from `EncounterView` once everything (the victory finale included) has played out, just before the rewards or end screen open. The enemy's `Health` is final, below 0 by the overkill. Only queue what still works after the fight (`Trigger`, `GainCoins`); `EncounterView` resolves and shows it | "Overkill damage becomes coins" |
+| `CharmDataSO.ModifyShopPrice(price)` | For each shop item as the shop opens, and again after a charm is bought there, through `PlayerCharms.GetShopPrice`. No side effects | "Shop prices are 20% lower" |
+| `CharmDataSO.ModifyRestHeal(heal, maxHealth)` | When the Rest event heals, through `PlayerCharms.GetRestHeal`. No side effects | "Resting heals 10% more" |
+| `CharmDataSO.ModifyBoardSize(size)` | When `BoardView.Start` builds each fight's board, from the `BoardConfigSO` size (x width, y height), through `PlayerCharms.GetBoardSize` (each side at least 1). No side effects | "Your board is 1 column wider" |
+
 Charms should use the additive hooks (`ModifyOutgoingDamage`, `ModifyBlockGained`, `ModifySwapsPerTurn`,
 `ModifyLaserCount`, …), not the
 multipliers, as DESIGN.md asks. Modifiers also run for previews and tooltips, so they must have no side effects.
@@ -73,7 +85,10 @@ count on every icon of that charm. So the count changes in step with the hits ar
   each fight has fresh `Charm`s. A charm that always shows a counter sets it in `OnFightStarted`.
 - `PlayerCharms` remembers the last shown values (`GetShownCounter`), so icons rebuilt mid-fight keep them.
 - Copies of a charm held twice share one shown counter, as they share the trigger flash.
-- A count that should carry over between fights needs run state, which doesn't exist yet.
+- A count that carries over between fights, such as uses for the whole run, lives on `PlayerCharms`:
+  `GetUsesLeft(data, startingUses)` (starts at `startingUses` the first time) and `SpendUse(data, startingUses)`
+  (false once none are left). Reach it through `Context.Charms`. Copies of a charm share one count, and a new run
+  (the UI scene reloading) resets it. Turn Start Max Health uses this.
 
 ## Gaining coins
 
@@ -86,9 +101,13 @@ the counter's default). Nothing happens for 0 or less, or without a purse (UI sc
 
 ## Firing board effects
 
-A charm can act on the board with `FireBoardEffect(combat, effect, colour)`, passing a `TileEffect`, usually one
-picked on the charm's asset (`[SerializeReference, Polymorphic]`, as tiles hold theirs), and the colour to tint its
-projectiles. Call `Trigger` first so the icon flashes.
+A charm can act on the board with `FireBoardEffect(combat, effect, colour)`, passing a `TileEffect` and the colour to
+tint its projectiles. Call `Trigger` first so the icon flashes.
+
+Build the effect in code from the charm's own plain fields (as `BowCharmSO` builds a `LaserEffect` from `arrows`,
+`preferTilesWithEffects` and `arrowProjectile`), rather than letting the asset pick any effect. Each charm then
+has a fixed job, and its `BuildCard` can write an exact tooltip from its fields. Effects that need it get a
+constructor taking their values (see `LaserEffect`); `TileEffect(projectile)` sets the projectile style.
 
 1. The request goes to `Combat.RequestBoardEffect` and waits there: a charm can't change the board from inside a hook.
 2. The `Board` takes requests (`Combat.TryTakeBoardEffect`) in each cascade once that cascade's tile effects have all
@@ -110,8 +129,8 @@ request raised outside a board resolve (e.g. on the enemy's turn) waits for the 
 Board effects only fire while a swap resolves. To use a combat tile effect (`DealDamageEffect`, `GainBlockEffect`,
 `HealEffect`, `ApplyStatusEffect`) at any other time, such as at the end of a turn, call
 `CombatTileEffect.CreateCharmAction(combat, Data)` and queue the action it returns (null: nothing to do). It runs with
-no board or tile, and a hit it deals has `SourceCharm` set, so it flies from the charm's icon (see below).
-`TurnEndEffectCharm` does this for combat effects and sends anything else through `FireBoardEffect`.
+no board or tile, and a hit it deals has `SourceCharm` set, so it flies from the charm's icon (see below). No charm
+uses it at the moment.
 
 ## Where reactions are shown
 
@@ -152,11 +171,29 @@ From the example list in DESIGN.md:
 | Small Hits | Charm › Small Hits | A hit that would cost the player 2 to `maxDamage` health (after block) costs 1, through `ModifyHealthLost`, so damage previews show it too. Any damage kind counts. Flashes after each softened hit (judged by its unblocked damage, so a hit a status already capped into range doesn't flash) | `maxDamage` 5 |
 | Tile Hit Damage | Charm › Tile Hit Damage | After each hit a tile's damage effect lands on the enemy (`DamageInfo.SourceTile` set, even if blocked), deals `damage` more as an attack (`SourceCharm` set), flying from the charm's icon once the tile's hit has landed. Its own hits have no tile, so they don't retrigger it; nor do other charms' hits or effects a charm fired | `damage` 1, `projectile` (empty: the encounter's default), `projectileColour` white, `shotInterval` 0.1 s (minimum gap between its shots) |
 | Starting Status | Charm › Starting Status | In `OnFightStarted`, applies `stacks` of `status` to the player (after their starting statuses, through the normal pipeline, so Artifact can negate a debuff). Flashes as it applies. With no description on the asset, the tooltip reads "Start each fight with X Y." | `status` (required), `stacks` 1 |
-| Turn End Effect | Charm › Turn End Effect | When the player's turn ends (after the last swap or End Turn), flashes and fires each of `effects` in order. Combat effects happen at once through [`CreateCharmAction`](#firing-combat-effects) (hits fly from the icon); board effects (laser, colour bomb, coins, …) go through `FireBoardEffect`, so they wait for the next swap | `effects` (Deal Damage 3), `projectile` (empty: the encounter's default), `projectileColour` white, `shotInterval` 0.1 s |
 | Damage Coins | Charm › Damage Coins | After each hit that costs the player health (`DamageEvent.HealthLost` > 0: past block and after softening such as Small Hits; any damage kind), flashes and [gains](#gaining-coins) that many coins, flying from the icon | `coinProjectile` (empty: the counter's default) |
-| Counter Effect | Charm › Counter Effect | Counts every tile destroyed (matched, by effects, or by its own effect); every `tilesPerTrigger`th fires `effect` from the charm's icon as a [board effect](#firing-board-effects). Pick the effect type, its tuning and its `Projectile` style on the asset. Shows the tiles left as its [counter](#counters). Restarts each fight | `tilesPerTrigger` 8, `effect` a laser (1 tile, effects first), `projectileColour` white |
+| Bow | Charm › Bow | Counts every tile destroyed (matched, by effects, or by its own arrows); every `tilesPerShot`th fires `arrows` lasers at random tiles from the charm's icon as a [board effect](#firing-board-effects). Shows the tiles left as its [counter](#counters). Restarts each fight. With no description, the tooltip reads "Every X tiles destroyed, shoot Y arrows at random tiles…" | `tilesPerShot` 12, `arrows` 2, `preferTilesWithEffects` on, `arrowProjectile` (empty: the board's laser projectile), `projectileColour` white |
 | Extra Laser | Charm › Extra Laser | Laser tiles fire `extraLasers` more lasers, from the tile, through `ModifyLaserCount` (so laser tile tooltips show the raised count). Lasers a charm fires are unchanged. Flashes as each laser tile is destroyed, just before it fires | `extraLasers` 1 |
 | Victory Heal | Charm › Victory Heal | When the enemy dies (`OnCombatantDied`) and the player is alive, flashes and heals the player `heal`, up to max health. Once per fight: later overkill hits fire no triggers. With no description on the asset, the tooltip reads "After defeating an enemy, gain X health." Has no lasting effect until player health carries over between fights (not built yet) | `heal` 6 |
+
+Added later:
+
+| Charm | Asset menu | Behaviour | Fields |
+|---|---|---|---|
+| Lazy Shift | Charm › Lazy Shift | When the player's turn ends, flashes and gains `blockPerSwap` block for each swap left unused (only End Turn leaves any). Gained at turn end, so it lasts through the enemy's turn. One `GainBlockAction`, so Dexterity applies once | `blockPerSwap` 3 |
+| Overkill Coins (Piggy Overkill) | Charm › Overkill Coins | In `OnVictory`, flashes and gains 1 coin per `damagePerCoin` overkill damage (rounded down), counting the victory finale's hits | `damagePerCoin` 5, `coinProjectile` |
+| Victory Coins (Bounty Poster) | Charm › Victory Coins | Like Victory Heal: when the enemy dies and the player is alive, flashes and gains `coins` coins | `coins` 8, `coinProjectile` |
+| Shop Discount (Coupon) | Charm › Shop Discount | Shop prices are `discount` lower, rounded down (`ModifyShopPrice`) | `discount` 0.2 |
+| Rest Heal (Pillow) | Charm › Rest Heal | Resting heals `bonusPercent` of max health more, rounded up (`ModifyRestHeal`) | `bonusPercent` 0.1 |
+| Board Size | Charm › Board Size | Every fight's board is `extra` columns wider (`axis` Width) or rows taller (`axis` Height), through `ModifyBoardSize`. Copies add up. The board stays centred on `BoardView`, so it grows outward in both directions | `axis` Width, `extra` 1 |
+| Piggy Bank | Charm › Piggy Bank | Counts every tile destroyed (matched or by effects); every `tilesPerPayout`th flashes and [gains](#gaining-coins) `coins` coins, flying from the icon. Shows the tiles left as its [counter](#counters). Restarts each fight | `tilesPerPayout` 10, `coins` 1, `coinProjectile` (empty: the counter's default) |
+| Spark Plug | Charm › Spark Plug | When the player's turn ends (after the last swap or End Turn), flashes and deals `damage` to the enemy as an attack (`SourceCharm` set, so it flies from the icon; Strength applies) | `damage` 2, `projectile` (empty: the encounter's default), `projectileColour` white |
+| Turn Start Max Health | Charm › Turn Start Max Health | At the start of each player turn (the fight's start counts as the first), while run uses are left, spends one, flashes and queues a `GainMaxHealthAction` for `maxHealth` (max health and health both rise). `uses` last the whole run (`PlayerCharms.GetUsesLeft`); the [counter](#counters) shows those left, and the tooltip too. The new max carries into later fights through `PlayerHealth`. Without a `PlayerCharms` the uses last one fight | `maxHealth` 1, `uses` 10 |
+| Extra Swaps | Charm › Extra Swaps | The player gets `extraSwaps` more swaps every turn, through `ModifySwapsPerTurn` (read by `Combat.GetSwapsPerTurn` as each turn's count is set, the first turn included). Copies add up. Doesn't flash, as it is only a modifier | `extraSwaps` 1 |
+| Max Health | Charm › Max Health | When gained, raises max health by `amount` and heals that much ([`PlayerHealth.ChangeMax`](Combat.md#player-health)); when lost, lowers it again. Copies add up. Takes effect from the next fight | `amount` 10 |
+| Debt Limit (IOU) | Charm › Debt Limit | While held, raises the purse's [`DebtLimit`](Coins.md#debt) by `debtLimit` (`OnGained`/`OnLost`; copies add up), so the shop sells down to minus that many coins. Later gains pay it off | `debtLimit` 50 |
+
+With no description on the asset, each of these writes its own tooltip text from its fields.
 
 ## Charm bar
 
@@ -194,7 +231,7 @@ Hovering an icon shows the charm's [tooltip](Tooltips.md) card (name, "Charm", i
 
 - Charm rewards, shops and treasure events. Charms will be earned from all three; whether there is a charm limit
   is still open. Until then, use **Starting Charms**.
-- Charms that change run state between fights through hooks (`OnGained`/`OnLost` exist, but there is no
-  "fight ended" hook; use `OnCombatantDied` within a fight).
+- Charms that change run state between fights through hooks, beyond `OnGained`/`OnLost`, `OnVictory`, shop prices
+  and rest healing. There is no hook for a lost fight.
 - Saving charms (no run save yet).
 - Tooltips that mention charms as keywords elsewhere (reward rows).

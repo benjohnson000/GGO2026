@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 019f66302acc2d440a3eb0ae224de977, type: 3}
+  m_Name: Morning Cup
+  m_EditorClassIdentifier: ggo2026::ggo2026.StartingStatusCharmSO
+  displayName: 
+  icon: {fileID: 2590446099984694537, guid: 427a706cb52d3a6429de161e58d65ac1, type: 3}
+  pulseOnTrigger: 1
+  description: 
+  status: {fileID: 11400000, guid: 364730fad737f474b907295f7a37c880, type: 2}
+  stacks: 5

@@ -2,15 +2,18 @@ using UnityEngine;
 
 namespace ggo2026
 {
-    /// <summary>Poison: each tick (its owner's turn start, or every swap) deals damage equal to its stacks, then loses some stacks.</summary>
+    /// <summary>
+    /// Poison: each tick (its owner's turn start, or every swap) deals damage equal to its stacks, then loses some stacks.
+    /// Burn is a second asset of this type that loses 0 stacks, so it never decays.
+    /// </summary>
     [CreateAssetMenu(menuName = "GGO2026/Status/Poison", fileName = "Poison")]
     public class PoisonStatusSO : StatusDataSO
     {
         [Tooltip("Per Turn: ticks at the start of its owner's turn (when the enemy intent fires). Per Swap: ticks after every accepted swap.")]
         [SerializeField] private StatusTickType tickType = StatusTickType.PerTurn;
 
-        [Min(1)]
-        [Tooltip("Stacks lost after each tick.")]
+        [Min(0)]
+        [Tooltip("Stacks lost after each tick. 0 never decays (Burn uses this asset type with 0).")]
         [SerializeField] private int stacksLostPerTick = 1;
 
         [Tooltip("If true, poison damage skips block. Not settled in the design yet.")]

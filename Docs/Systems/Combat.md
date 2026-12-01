@@ -7,13 +7,13 @@ are plain C# that resolve instantly and return an ordered list of events; views 
 |---|---|
 | `Combatant` | One side: `Health`, `MaxHealth`, `Block`, `IsDead`, `Statuses`. Holds state only. |
 | `Combat` | Owns both combatants, the action queue and non-status listeners. All changes go through it. |
-| `CombatAction` (`Actions/`) | A queued change: `DealDamageAction`, `GainBlockAction`, `HealAction`, `ApplyStatusAction`, `StartTurnAction`, `EndTurnAction`, `EndSwapAction`, `SetCountdownAction`, `ChangeCountdownAction`, `StartFightAction`, `NotifyMatchAction`, `NotifyTileDestroyedAction`. |
+| `CombatAction` (`Actions/`) | A queued change: `DealDamageAction`, `GainBlockAction`, `RemoveBlockAction` (amount, 0 = all; ignores modifiers), `HealAction`, `GainMaxHealthAction` (raises max health and heals the same amount), `ApplyStatusAction`, `CleanseAction` (removes debuff stacks, newest debuff first), `StartTurnAction`, `EndTurnAction`, `EndSwapAction`, `SetCountdownAction`, `ChangeCountdownAction`, `StartFightAction`, `NotifyMatchAction`, `NotifyTileDestroyedAction`. |
 | `CombatEvent` (`Events/`) | What happened. Carries the values after the change. |
 | `DamageInfo`, `DamageKind` | One hit going through the damage pipeline. |
 | `CombatListener` | Base for statuses, charms and affixes: modifier and trigger hooks. |
 | `StatusEffect`, `StatusDataSO` (`Status/`) | A status's runtime stacks and behaviour, and its asset. |
 | `PoisonStatusSO`, `PoisonStatus` | The first status, and the example to copy. |
-| Core statuses (`Status/`) | Strength, Dexterity, Vulnerable, Weak, Frail, Artifact, Thorns, Regen, Ritual, Dread. See [Core statuses](#core-statuses). Interrupt (`InterruptStatusSO`) and Damage Cap (`DamageCapStatusSO`), usually starting statuses: see [Encounter › Interrupts](Encounter.md#interrupts) and [Damage cap](Encounter.md#damage-cap). |
+| Core statuses (`Status/`) | Strength, Dexterity, Vulnerable, Weak, Frail, Artifact, Thorns, Regen, Plated Armor, Ritual, Dread, Metallicize, Barricade, Intangible, Beat of Death (Burn is a Poison asset). See [Core statuses](#core-statuses). Interrupt (`InterruptStatusSO`) and Damage Cap (`DamageCapStatusSO`), usually starting statuses: see [Encounter › Interrupts](Encounter.md#interrupts) and [Damage cap](Encounter.md#damage-cap). |
 | `StatusStacks` | Serializable status + stacks, for `CombatantDataSO.startingStatuses` (applied by `Encounter.Begin`). |
 | `DurationStatusSO`, `DurationStatus` | Base for statuses whose stacks are turns (Vulnerable, Weak, Frail). |
 | `CombatantDataSO` | Name, max health and portrait [poses](#poses) for a player or enemy. |
@@ -100,7 +100,8 @@ statuses such as Weak and Vulnerable, and later colour weaknesses.
 and Thorns only act on `Attack`.
 
 Block gained goes the same way: `ModifyBlockGained` (Dexterity), then `GetBlockGainedMultiplier` (Frail),
-rounded down. This applies to every block gain, including enemy block intents.
+rounded down. This applies to every block gain, including enemy block intents, except a `GainBlockAction`
+created with `ignoresModifiers: true`, which adds its amount as it is (block from statuses such as Plated Armor).
 
 ## Turns and block
 
@@ -186,6 +187,9 @@ public override void OnDamageDealt(Combat combat, DamageEvent e)
 poison ticks, so the toggle only matters when block is preserved (`ModifyBlockLost`) or gained again first.
 Per swap, block is not lost first, so the toggle matters more.
 
+**Burn** is a second Poison asset with `stacksLostPerTick` set to 0 (the field allows 0), so it never decays.
+It needs no code of its own. Give it its own name, icon and colour so its health bar band differs from poison's.
+
 ### Core statuses
 
 Each has a **Create › GGO2026 › Status ›** menu item; make one asset per status. "Turn" is the owner's turn
@@ -201,8 +205,13 @@ Each has a **Create › GGO2026 › Status ›** menu item; make one asset per s
 | **Artifact** | Each stack negates one debuff application (whatever its stacks) | – |
 | **Thorns** | Each `Attack` hit on its owner, even a fully blocked one, deals stacks damage back (`DamageKind.Thorns`, so it isn't modified and never chains). No answer to a killing blow | `projectile`: optional style, see below |
 | **Regen** | At its owner's turn start, heals stacks, then loses `stacksLostPerTick` | 1 |
+| **Plated Armor** | At its owner's turn end, gains stacks block, unchanged by Dexterity and Frail (`GainBlockAction` with `ignoresModifiers`). Each `Attack` hit that costs its owner health loses `stacksLostPerUnblockedHit`; fully blocked hits and non-attack damage don't | 1 |
 | **Ritual** | At its owner's turn start, applies stacks of `strength`. Never decays | `strength`: the Strength asset |
 | **Dread** | Slay the Spire 2's Doom. At its owner's turn end, if stacks ≥ health, deals a `DamageKind.Dread` hit for all remaining health, ignoring block (no source, so no attack pose). Never decays. The player's turn ends when the enemy's intent fires, so player Dread kills before the enemy acts. Shown on the health bar as a [kill threshold band](#health-bar) | – |
+| **Metallicize** | At its owner's turn end, gains stacks block, unchanged by Dexterity and Frail. Never decays | – |
+| **Barricade** | Its owner's block is not lost at the start of their turn (`ModifyBlockLost` returns 0) | – |
+| **Intangible** | Each hit costs its owner at most 1 health, after block (`ModifyHealthLost`), whatever its kind. Dread's kill is exempt. Doesn't wear off with turns: each hit that costs health (not a fully blocked one) loses 1 stack, as a reaction. Tracks stack losses still queued, like `HealthBudgetStatus`, so the last stack shields only one hit of a cascade | – |
+| **Beat of Death** | Debuff for the player. After every accepted swap (`OnSwapEnded`), its owner loses stacks health (`DamageKind.Status`, ignoring block). Never decays. Previewed on the health bar like per-swap poison | – |
 
 **Duration statuses** (Vulnerable, Weak, Frail, built on `DurationStatus`): stacks are turns, and they lose 1
 stack at the start of their owner's turn, never per swap. `skipFirstTurnStart` (default on) skips the first
@@ -249,6 +258,7 @@ either side's [damage preview](#damage-preview) just after the event (null for e
 | `DamageEvent` | `Damage`, `Source`, `Blocked`, `HealthLost`, `BlockAfter`, `HealthAfter` | Every hit, even a fully blocked one |
 | `BlockChangedEvent` | `OldBlock`, `NewBlock` | Block gained, or lost at turn start (block absorbed by a hit is on `DamageEvent`) |
 | `HealedEvent` | `Amount`, `HealthAfter` | Health restored (only when more than 0) |
+| `MaxHealthChangedEvent` | `OldMaxHealth`, `NewMaxHealth`, `HealthAfter` | `GainMaxHealthAction`. No listener triggers. `CombatantView` redraws the health bar against the new max (`HealthBarView.SetMaxHealth`) and raises `HealthShown`, so `PlayerHealth` keeps the new max after the fight |
 | `StatusChangedEvent` | `Status`, `OldStacks`, `NewStacks`, `WasApplied`, `WasRemoved`, `IsReaction` | Stacks changed. A status whose `StatusEffect.StaysAtZeroStacks` is true reaches 0 without `WasRemoved` (and comes back without `WasApplied`); the status row keeps its icon at "0". `IsReaction` (from `ApplyStatusAction`'s `isReaction`) marks changes that only follow from another event, e.g. Interrupt counting down |
 | `TurnStartedEvent` | – | `StartTurn`, before block loss |
 | `TurnEndedEvent` | – | `EndTurn`, before turn-end triggers |
@@ -528,13 +538,19 @@ status icon prefab.
 fights, like `PlayerDeck` holds the deck.
 
 - It starts at its `playerData`'s max health. Use the same `CombatantDataSO` as `EncounterView.playerData`.
-- `EncounterView.Awake` creates the player with `PlayerHealth.StartingHealth` (full health without a
-  `PlayerHealth`, or with `carryOver` off).
+- `PlayerHealth` owns max health between fights. `EncounterView.Awake` creates the player with
+  `PlayerHealth.StartingHealth` (full health without a `PlayerHealth`, or with `carryOver` off) and `PlayerHealth.Max`
+  (`CombatantDataSO.CreateCombatant(health, maxHealthOverride)`). It reads `PlayerCharms.Charms` first, so Starting
+  Charms that change max health have been applied.
+- `ChangeMax(amount)` raises max health and heals the same amount (a negative amount lowers it, keeping health at or
+  below the new max). The Max Health charm uses it when gained and lost.
 - During a fight, `EncounterView` listens to the player view's `CombatantView.HealthShown` (raised on `Bind` and
   whenever a played event changes the shown health) and calls `Record` with it, so `PlayerHealth` follows the
   health bar in step with playback.
-- When the reward screen closes, `EncounterView` calls `Record(health, maxHealth)` again with the live combatant's
-  health, so heals queued after the death count even if they weren't shown.
+- When a won fight has fully played out and the reward screen opens, `EncounterView` calls `Record(health,
+  maxHealth)` again with the live combatant's health, so heals queued after the death count even if they weren't
+  shown. It records before the rewards, not when they close, so a charm gained there (e.g. Max Health) isn't
+  overwritten by the fight's numbers.
 - On a loss it calls `ResetToFull()`, since there is no run reset yet and the restarted fight must not start at 0.
 - `Heal(amount)` (used by the [Rest event](Events.md#events)) never goes past `Max`. `Changed` is raised after
   every change.

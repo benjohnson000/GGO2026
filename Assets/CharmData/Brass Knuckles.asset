@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: ggo2026::ggo2026.TileHitDamageCharmSO
   displayName: 
   icon: {fileID: -23371451592993195, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
-  pulseOnTrigger: 0
+  pulseOnTrigger: 1
   description: 
-  damage: 1
+  damage: 2
   projectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}
   projectileColour: {r: 0.909804, g: 0.26666668, b: 0.26666668, a: 1}
   shotInterval: 0.1

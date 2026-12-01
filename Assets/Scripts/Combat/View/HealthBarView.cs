@@ -90,6 +90,12 @@ namespace ggo2026
             model.Reset(health);
         }
 
+        /// <summary>Changes the max health the bar is drawn against (e.g. a max-health gain). The next <see cref="Show"/> redraws it.</summary>
+        public void SetMaxHealth(int maxHealth)
+        {
+            this.maxHealth = maxHealth;
+        }
+
         /// <summary>
         /// A hit has just taken the block to 0: the icon splits into its halves, which slide apart and fade, and the
         /// block is then hidden. Call before <see cref="Show"/> with the new block. Does nothing if no block was shown,

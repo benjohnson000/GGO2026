@@ -26,6 +26,9 @@ namespace ggo2026
         [Tooltip("Number format for the count, e.g. \"000\" pads to three digits, \"0\" doesn't pad.")]
         [SerializeField] private string numberFormat = "000";
 
+        [Tooltip("Count colour while the player is in debt (below 0 coins).")]
+        [SerializeField] private Color debtColour = new Color(0.85f, 0.3f, 0.3f);
+
         [Tooltip("Where flying coins land, e.g. the coin icon. Defaults to this object.")]
         [SerializeField] private Transform target;
 
@@ -57,6 +60,7 @@ namespace ggo2026
         [SerializeField] private float launchInterval = 0.06f;
 
         private int shown;
+        private Color normalColour = Color.white;
         private Transform pulseTransform;
         private Vector3 pulseRestScale;
         private Coroutine pulseRoutine;
@@ -77,6 +81,7 @@ namespace ggo2026
 
             Purse = new CoinPurse(startingCoins);
             shown = Purse.Amount;
+            if (countText != null) normalColour = countText.color;
             pulseTransform = pulseTarget != null ? pulseTarget : Target;
             pulseRestScale = pulseTransform.localScale;
             Refresh();
@@ -151,7 +156,8 @@ namespace ggo2026
             // Gains are shown by whoever caused them, when their coins land. Spends have nothing to wait for.
             if (newAmount >= oldAmount) return;
 
-            shown = Mathf.Max(0, shown - (oldAmount - newAmount));
+            // May go below 0 when spending into debt (CoinPurse.DebtLimit).
+            shown -= oldAmount - newAmount;
             Refresh();
         }
 
@@ -173,7 +179,9 @@ namespace ggo2026
 
         private void Refresh()
         {
-            if (countText != null) countText.text = shown.ToString(numberFormat);
+            if (countText == null) return;
+            countText.text = shown.ToString(numberFormat);
+            countText.color = shown < 0 ? debtColour : normalColour;
         }
 
         private void Pulse()

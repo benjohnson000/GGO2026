@@ -37,8 +37,12 @@ namespace ggo2026
         [Tooltip("Scene loaded when the reward screen closes (Skip or Continue). Must be in Build Settings. Empty reloads this fight.")]
         [SerializeField] private string afterRewardsScene = "Events";
 
-        [Tooltip("Optional. Shown when the player dies.")]
+        [Tooltip("Optional. Shown when the player dies. Not needed when the UI scene's EndScreen is used.")]
         [SerializeField] private GameObject defeatRoot;
+
+        [Tooltip("Seconds the end screen waits once the run's last swap has finished playing: a loss, or the last encounter won.")]
+        [Min(0f)]
+        [SerializeField] private float endScreenDelay = 1f;
 
         [Tooltip("Optional. Projectile flown from a tile to whoever it affects (damage, block, heal, status, countdown) when the " +
                  "effect has no Projectile of its own; the change shows when it lands. Without either, changes show instantly.")]
@@ -81,8 +85,10 @@ namespace ggo2026
         private bool playingSteps;
         private bool settlePending;
 
-        // Set when the enemy's death is shown; the rewards open at the next Settle, once the board has finished too.
-        private bool rewardsPending;
+        // Set when a death is shown; the rewards or the end screen open at the next Settle, once the board has finished too.
+        private bool resultPending;
+        private bool fightWon;
+        private bool runEnds;
 
         private EnemyDataSO enemy;
         // The enemy fought: the run's current encounter, else enemyData.
@@ -129,10 +135,17 @@ namespace ggo2026
             enemy = enemySource as EnemyDataSO;
             if (enemy == null) Debug.LogWarning($"{name}: {enemySource.name} is not an Enemy asset, so the enemy has no intents or rewards.", enemySource);
 
+            // Reading the charms adds the run's Starting Charms if they aren't yet, so their OnGained (e.g. Max Health)
+            // has run before the player's health is read.
+            PlayerCharms charms = PlayerCharms.instance;
+            if (charms != null) _ = charms.Charms;
+
             // The player's health carries over through the UI scene's PlayerHealth; without it, full health.
             PlayerHealth health = PlayerHealth.instance;
             int startingHealth = health != null ? health.StartingHealth : -1;
-            Combat combat = new Combat(playerData.CreateCombatant(startingHealth), enemySource.CreateCombatant());
+            // PlayerHealth owns max health between fights, so charms that raise it (Max Health) carry into the fight.
+            int maxHealth = health != null ? health.Max : -1;
+            Combat combat = new Combat(playerData.CreateCombatant(startingHealth, maxHealth), enemySource.CreateCombatant());
             Encounter = new Encounter(combat, enemy != null ? enemy.CreateIntentSchedule(rng) : null);
         }
 
@@ -147,6 +160,9 @@ namespace ggo2026
             if (playerView != null) playerView.Bind(Combat.Player, Combat.PreviewDamage(Combat.Player), playerData.Poses, Combat);
             if (enemyView != null) enemyView.Bind(Combat.Enemy, Combat.PreviewDamage(Combat.Enemy), enemySource.Poses, Combat);
             AddCharms();
+            // The run's clock starts with its first fight.
+            PlayerRunStats stats = PlayerRunStats.instance;
+            if (stats != null) stats.StartClock();
             Play(Encounter.Begin());
         }
 
@@ -323,7 +339,7 @@ namespace ggo2026
         {
             if (combatEvent is StatusChangedEvent status) return !status.IsReaction;
             return combatEvent is DamageEvent || combatEvent is BlockChangedEvent || combatEvent is HealedEvent
-                || combatEvent is CountdownChangedEvent;
+                || combatEvent is MaxHealthChangedEvent || combatEvent is CountdownChangedEvent;
         }
 
         /// <summary>
@@ -442,11 +458,28 @@ namespace ggo2026
             if (playerView != null) playerView.Settle();
             if (enemyView != null) enemyView.Settle();
 
-            if (rewardsPending)
+            if (resultPending)
             {
-                rewardsPending = false;
-                StartCoroutine(ShowRewardsAfterDelay());
+                resultPending = false;
+                if (fightWon) NotifyVictory();
+                if (runEnds) StartCoroutine(ShowEndScreenAfterDelay(fightWon));
+                else if (fightWon) StartCoroutine(ShowRewardsAfterDelay());
             }
+        }
+
+        /// <summary>
+        /// Once a won fight has fully played out (finale included), lets each charm react (<see cref="Charm.OnVictory"/>),
+        /// then resolves and shows what they queued, e.g. coins flying to the counter as the rewards open.
+        /// </summary>
+        private void NotifyVictory()
+        {
+            if (Combat == null) return;
+
+            foreach (CombatListener listener in Combat.Listeners)
+            {
+                if (listener is Charm charm && charm.Owner == Combat.Player) charm.OnVictory(Combat);
+            }
+            Play(Combat.Resolve());
         }
 
         /// <summary>Flies a Thorns hit from its owner to the attacker, outside the queue. It shows when it lands.</summary>
@@ -592,6 +625,10 @@ namespace ggo2026
             if (enemyView != null) enemyView.Apply(combatEvent);
             EventShown?.Invoke(combatEvent);
 
+            // Counted as shown, so each event counts exactly once, wherever it came from (tiles, charms, intents).
+            PlayerRunStats stats = PlayerRunStats.instance;
+            if (stats != null) stats.RecordCombat(combatEvent, Combat);
+
             if (combatEvent is CharmTriggeredEvent triggered)
             {
                 PlayerCharms charms = PlayerCharms.instance;
@@ -606,13 +643,45 @@ namespace ggo2026
 
             if (combatEvent is CharmCoinsGainedEvent coins) ShowCharmCoins(coins);
 
-            if (combatEvent is CombatantDiedEvent died)
+            if (combatEvent is CombatantDiedEvent died && !resultPending)
             {
-                bool playerWon = died.Target == Combat.Enemy;
-                ShowResult(playerWon);
+                fightWon = died.Target == Combat.Enemy;
+                runEnds = EndsRun(fightWon);
+                // With the end screen coming, it shows the result instead of the fight's own roots.
+                if (!runEnds) ShowResult(fightWon);
                 // The death can land mid-cascade; the board calls Settle once its whole playback is over.
-                if (playerWon) rewardsPending = true;
+                resultPending = true;
             }
+        }
+
+        /// <summary>
+        /// True when this result ends the run with the UI scene's <see cref="EndScreen"/>: a loss, or a win in the run's last
+        /// encounter. Without an end screen (or a <see cref="RunEncounters"/> for wins) the fight's own result is shown instead.
+        /// </summary>
+        private static bool EndsRun(bool playerWon)
+        {
+            if (EndScreen.instance == null) return false;
+            if (!playerWon) return true;
+
+            RunEncounters run = RunEncounters.instance;
+            return run != null && run.IsFinalEncounter;
+        }
+
+        /// <summary>Records the final health and progress, then opens the <see cref="EndScreen"/> after <see cref="endScreenDelay"/>.</summary>
+        private IEnumerator ShowEndScreenAfterDelay(bool playerWon)
+        {
+            PlayerHealth health = PlayerHealth.instance;
+            if (health != null) health.Record(Combat.Player.Health, Combat.Player.MaxHealth);
+            if (playerWon)
+            {
+                RunEncounters run = RunEncounters.instance;
+                if (run != null) run.CompleteEncounter();
+            }
+
+            if (endScreenDelay > 0f) yield return new WaitForSeconds(endScreenDelay);
+
+            EndScreen screen = EndScreen.instance;
+            if (screen != null) screen.Show(playerWon);
         }
 
         /// <summary>
@@ -630,6 +699,11 @@ namespace ggo2026
                 yield break;
             }
 
+            // Recorded once the whole fight has played out (so heals queued after the death, e.g. a victory charm, count),
+            // and before the rewards, so a charm gained there (e.g. Max Health) isn't overwritten by the fight's numbers.
+            PlayerHealth health = PlayerHealth.instance;
+            if (health != null) health.Record(Combat.Player.Health, Combat.Player.MaxHealth);
+
             List<Reward> rewards = enemy != null ? enemy.CreateRewards(rng) : new List<Reward>();
             if (globalRewards != null) globalRewards.CreateRewards(rng, rewards);
             screen.Show(rewards, () =>
@@ -642,10 +716,7 @@ namespace ggo2026
         /// <summary>Loads <see cref="afterRewardsScene"/> once the rewards are closed, or reloads this fight if none is set.</summary>
         private void LeaveAfterRewards()
         {
-            // Recorded now rather than at the death, so heals queued after it (e.g. a victory charm) count.
-            PlayerHealth health = PlayerHealth.instance;
-            if (health != null) health.Record(Combat.Player.Health, Combat.Player.MaxHealth);
-
+            // Health was recorded as the rewards opened (ShowRewardsAfterDelay).
             // The next fight meets the next level's enemy.
             RunEncounters run = RunEncounters.instance;
             if (run != null) run.CompleteEncounter();

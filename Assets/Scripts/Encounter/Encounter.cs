@@ -84,8 +84,9 @@ namespace ggo2026
         }
 
         /// <summary>
-        /// Ends the player's turn now, with swaps still left (the End Turn button): the swaps left go to 0 and the
-        /// enemy takes its turn, as after the last swap. No per-swap triggers fire, since no swap was made.
+        /// Ends the player's turn now, with swaps still left (the End Turn button): the enemy takes its turn, as after
+        /// the last swap. The player's turn-end triggers still see the swaps left (charms such as Lazy Shift read them),
+        /// then the swaps left go to 0. No per-swap triggers fire, since no swap was made.
         /// Returns the steps, as <see cref="AdvanceSwap"/> does; empty if the fight is over.
         /// </summary>
         public List<EncounterStep> EndTurn()
@@ -93,9 +94,7 @@ namespace ggo2026
             List<EncounterStep> steps = new List<EncounterStep>();
             if (IsOver) return steps;
 
-            if (Enemy.IntentCountdown > 0) AddEvents(steps, Combat.Execute(new SetCountdownAction(Enemy, 0)));
-            // Ends the turn even if a listener added swaps back, since the player asked to end it.
-            if (!IsOver) RunEnemyTurn(steps);
+            RunEnemyTurn(steps);
             return steps;
         }
 
@@ -105,8 +104,16 @@ namespace ggo2026
             EnemyIntent intent = CurrentIntent;
             int interruptsBefore = schedule.InterruptCount;
 
+            // While this runs, the countdown still holds the swaps the player left unused (0 after their last swap).
             AddEvents(steps, Combat.EndTurn(Player));
             if (IsOver) return;
+
+            // Ended early: the unused swaps are gone. Ends the turn even if a listener added swaps back.
+            if (Enemy.IntentCountdown > 0)
+            {
+                AddEvents(steps, Combat.Execute(new SetCountdownAction(Enemy, 0)));
+                if (IsOver) return;
+            }
 
             AddEvents(steps, Combat.StartTurn(Enemy));
             if (IsOver) return;
@@ -122,7 +129,7 @@ namespace ggo2026
                 int hits = entry.Hits;
                 for (int hit = 0; hit < hits; hit++)
                 {
-                    CombatAction action = entry.Action.CreateAction(Combat, Enemy, entry.Amount);
+                    CombatAction action = entry.Action.CreateAction(Combat, Enemy, entry);
                     if (action == null) break;
 
                     steps.Add(new EncounterStep(entry, i, hit, hits, Combat.Execute(action)));

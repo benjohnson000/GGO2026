@@ -11,21 +11,13 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cba4fcfef8272854d96842132291292e, type: 3}
   m_Name: Bow
-  m_EditorClassIdentifier: ggo2026::ggo2026.LaserCounterCharmSO
-  displayName: Bow
+  m_EditorClassIdentifier: ggo2026::ggo2026.BowCharmSO
+  displayName: 
   icon: {fileID: -8549074655226102487, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
-  pulseOnTrigger: 0
+  pulseOnTrigger: 1
   description: 
-  tilesPerTrigger: 12
-  effect:
-    rid: 6786465069134250065
+  tilesPerShot: 12
+  arrows: 2
+  preferTilesWithEffects: 0
+  arrowProjectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}
   projectileColour: {r: 1, g: 1, b: 1, a: 1}
-  references:
-    version: 2
-    RefIds:
-    - rid: 6786465069134250065
-      type: {class: LaserEffect, ns: ggo2026, asm: ggo2026}
-      data:
-        projectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}
-        count: 2
-        preferTilesWithEffects: 1

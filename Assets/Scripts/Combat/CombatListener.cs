@@ -82,7 +82,9 @@ namespace ggo2026
 
         /// <summary>
         /// A turn ended. The player's ends after their last swap of the turn, just before the enemy's turn starts; the
-        /// enemy's ends after its intent's actions, just before the player's turn starts.
+        /// enemy's ends after its intent's actions, just before the player's turn starts. When the player's turn ends,
+        /// the enemy's <see cref="Combatant.IntentCountdown"/> still holds the swaps they left unused (0 after their last
+        /// swap; more after End Turn), and drops to 0 just after.
         /// </summary>
         public virtual void OnTurnEnded(Combat combat, Combatant combatant) { }
 

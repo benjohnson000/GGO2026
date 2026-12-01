@@ -287,11 +287,11 @@ namespace ggo2026
             if (target.Health <= 0) Kill(target);
         }
 
-        internal void ResolveGainBlock(Combatant target, int amount)
+        internal void ResolveGainBlock(Combatant target, int amount, bool ignoresModifiers = false)
         {
             if (!IsInFight(target) || target.IsDead) return;
 
-            amount = ModifyBlockGained(target, amount, buffer);
+            if (!ignoresModifiers) amount = ModifyBlockGained(target, amount, buffer);
             if (amount <= 0) return;
 
             ChangeBlock(target, target.Block + amount);
@@ -308,6 +308,15 @@ namespace ggo2026
             return ApplyMultiplier(amount, multiplier);
         }
 
+        /// <summary>Removes <paramref name="amount"/> block from <paramref name="target"/> (all of it when 0 or less), ignoring modifiers.</summary>
+        internal void ResolveRemoveBlock(Combatant target, int amount)
+        {
+            if (!IsInFight(target) || target.IsDead || target.Block <= 0) return;
+
+            int removed = amount <= 0 ? target.Block : Mathf.Min(amount, target.Block);
+            ChangeBlock(target, target.Block - removed);
+        }
+
         internal void ResolveHeal(Combatant target, int amount)
         {
             if (!IsInFight(target) || target.IsDead) return;
@@ -319,6 +328,20 @@ namespace ggo2026
             HealedEvent healedEvent = new HealedEvent(target, healed, target.Health);
             Log(healedEvent);
             foreach (CombatListener listener in GetListeners(target)) listener.OnHealed(this, healedEvent);
+        }
+
+        /// <summary>
+        /// Raises <paramref name="target"/>'s max health by <paramref name="amount"/> (more than 0) and heals the same
+        /// amount. Logs a <see cref="MaxHealthChangedEvent"/>. No triggers: nothing reacts to it yet.
+        /// </summary>
+        internal void ResolveGainMaxHealth(Combatant target, int amount)
+        {
+            if (!IsInFight(target) || target.IsDead || amount <= 0) return;
+
+            int oldMax = target.MaxHealth;
+            target.MaxHealth += amount;
+            target.Health = Mathf.Min(target.Health + amount, target.MaxHealth);
+            Log(new MaxHealthChangedEvent(target, oldMax, target.MaxHealth, target.Health));
         }
 
         /// <param name="reaction">Marks the event as a reaction (<see cref="StatusChangedEvent.IsReaction"/>), shown without a projectile of its own.</param>

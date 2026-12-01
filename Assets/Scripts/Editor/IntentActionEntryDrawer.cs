@@ -4,8 +4,8 @@ using UnityEngine;
 namespace ggo2026
 {
     /// <summary>
-    /// Draws an <see cref="IntentActionEntry"/> on one line, without its list label: the action asset, then its amount,
-    /// then "x" and the hit count for actions that use hits (attacks).
+    /// Draws an <see cref="IntentActionEntry"/> on one line, without its list label: the action asset, then its status
+    /// for actions that use one, then its amount, then "x" and the hit count for actions that use hits (attacks).
     /// </summary>
     [CustomPropertyDrawer(typeof(IntentActionEntry))]
     public class IntentActionEntryDrawer : PropertyDrawer
@@ -25,19 +25,33 @@ namespace ggo2026
             SerializedProperty action = property.FindPropertyRelative("action");
             SerializedProperty amount = property.FindPropertyRelative("amount");
             SerializedProperty hits = property.FindPropertyRelative("hits");
+            SerializedProperty status = property.FindPropertyRelative("status");
 
-            // Several selected enemies can differ; show hits unless the shown action has none.
-            bool showHits = action.hasMultipleDifferentValues || (action.objectReferenceValue is IntentActionSO actionAsset && actionAsset.UsesHits);
+            // Several selected enemies can differ; show hits and status unless the shown action has none.
+            IntentActionSO actionAsset = action.objectReferenceValue as IntentActionSO;
+            bool showHits = action.hasMultipleDifferentValues || (actionAsset != null && actionAsset.UsesHits);
+            bool showStatus = action.hasMultipleDifferentValues || (actionAsset != null && actionAsset.UsesStatus);
 
             EditorGUI.BeginProperty(position, label, property);
             int indent = EditorGUI.indentLevel;
             EditorGUI.indentLevel = 0;
 
             float right = AmountWidth + Gap + (showHits ? TimesWidth + HitsWidth : 0f);
-            Rect actionRect = new Rect(position.x, position.y, Mathf.Max(40f, position.width - right), position.height);
-            Rect amountRect = new Rect(actionRect.xMax + Gap, position.y, AmountWidth, position.height);
+            float left = Mathf.Max(80f, position.width - right);
+            float actionWidth = showStatus ? (left - Gap) * 0.5f : left;
+            Rect actionRect = new Rect(position.x, position.y, actionWidth, position.height);
+            float x = actionRect.xMax;
 
             EditorGUI.PropertyField(actionRect, action, GUIContent.none);
+
+            if (showStatus)
+            {
+                Rect statusRect = new Rect(x + Gap, position.y, actionWidth, position.height);
+                EditorGUI.PropertyField(statusRect, status, new GUIContent(string.Empty, status.tooltip));
+                x = statusRect.xMax;
+            }
+
+            Rect amountRect = new Rect(x + Gap, position.y, AmountWidth, position.height);
             EditorGUI.PropertyField(amountRect, amount, new GUIContent(string.Empty, amount.tooltip));
 
             if (showHits)

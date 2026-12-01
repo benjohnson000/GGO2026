@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -70,13 +71,25 @@ namespace benjohnson
         {
             if (transitioning) return;
             if (transitionInfo == null) transitionInfo = defaultTransition;
-            StartCoroutine(TransitionToScene(sceneName, transitionInfo, startClosed));
+            StartCoroutine(TransitionToScene(sceneName, transitionInfo, startClosed, null));
+        }
+
+        /// <summary>
+        /// Like <see cref="LoadEnvironment"/>, but also unloads and loads again each of <paramref name="reloadUtilityScenes"/>
+        /// while the screen is covered, after the old environment unloads and before the new one loads. Use it to start
+        /// state that lives in a utility scene over (e.g. a new run). A scene in the list that isn't loaded is just loaded.
+        /// </summary>
+        public void LoadEnvironmentReloading(string sceneName, IReadOnlyList<string> reloadUtilityScenes, TransitionInfoSO transitionInfo = null)
+        {
+            if (transitioning) return;
+            if (transitionInfo == null) transitionInfo = defaultTransition;
+            StartCoroutine(TransitionToScene(sceneName, transitionInfo, false, reloadUtilityScenes));
         }
 
         /// <summary>
         /// LoadEnvironment helper method, triggers transition and switch scene coroutines
         /// </summary>
-        private IEnumerator TransitionToScene(string sceneName, TransitionInfoSO transitionInfo, bool startClosed)
+        private IEnumerator TransitionToScene(string sceneName, TransitionInfoSO transitionInfo, bool startClosed, IReadOnlyList<string> reloadUtilityScenes)
         {
             transitioning = true;
             try
@@ -84,7 +97,7 @@ namespace benjohnson
                 yield return StartCoroutine(
                     TransitionController.instance.Transition(
                         transitionInfo,
-                        SwitchEnvironmentScene(sceneName),
+                        SwitchEnvironmentScene(sceneName, reloadUtilityScenes),
                         startClosed
                     )
                 );
@@ -101,7 +114,7 @@ namespace benjohnson
         /// <summary>
         /// Should be called during scene transition, switches scene "while curtains are closed"
         /// </summary>
-        private IEnumerator SwitchEnvironmentScene(string newScene)
+        private IEnumerator SwitchEnvironmentScene(string newScene, IReadOnlyList<string> reloadUtilityScenes)
         {
             // Unload current environment if it exists
             if (currentEnvironmentScene != null)
@@ -113,6 +126,16 @@ namespace benjohnson
                         yield return null;
                 }
                 currentEnvironmentScene = null;
+            }
+
+            // Reloaded before the new environment, so its objects can find the fresh utility scene's on Awake.
+            if (reloadUtilityScenes != null)
+            {
+                foreach (string utility in reloadUtilityScenes)
+                {
+                    if (string.IsNullOrEmpty(utility)) continue;
+                    yield return ReloadUtilityScene(utility);
+                }
             }
 
             // Load new environment scene
@@ -127,6 +150,30 @@ namespace benjohnson
                 yield return null;
 
             currentEnvironmentScene = newScene;
+        }
+
+        /// <summary>Unloads a utility scene if it is loaded, then loads it again, waiting for both.</summary>
+        private IEnumerator ReloadUtilityScene(string sceneName)
+        {
+            if (SceneManager.GetSceneByName(sceneName).isLoaded)
+            {
+                var unload = SceneManager.UnloadSceneAsync(sceneName);
+                if (unload != null)
+                {
+                    while (!unload.isDone)
+                        yield return null;
+                }
+            }
+
+            var load = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
+            if (load == null)
+            {
+                Debug.LogError($"SceneController: could not reload scene '{sceneName}'. Is it in Build Settings?");
+                yield break;
+            }
+
+            while (!load.isDone)
+                yield return null;
         }
     }
 }

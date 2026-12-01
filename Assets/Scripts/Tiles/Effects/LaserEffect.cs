@@ -19,6 +19,15 @@ namespace ggo2026
         [Tooltip("On: aims at tiles that have effects first, so lasers set off chains; plain tiles are only hit once none are left. Off: any tile.")]
         [SerializeField] private bool preferTilesWithEffects = true;
 
+        public LaserEffect() { }
+
+        /// <summary>A laser built in code, e.g. by <see cref="BowCharmSO"/>.</summary>
+        public LaserEffect(int count, bool preferTilesWithEffects, ProjectileStyleSO projectile = null) : base(projectile)
+        {
+            this.count = Mathf.Max(1, count);
+            this.preferTilesWithEffects = preferTilesWithEffects;
+        }
+
         public override void Describe(EffectDescriber describer)
         {
             int live = describer.Combat != null ? describer.Combat.GetLaserCount(describer.Owner, count) : count;

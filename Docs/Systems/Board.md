@@ -243,9 +243,13 @@ each entry; add, remove and reorder entries with the normal list controls.
 | `GainBlockEffect` | `amount` (3) | `GainBlockAction` on the owner. |
 | `HealEffect` | `amount` (2) | `HealAction` on the owner. |
 | `ApplyStatusEffect` | `status`, `stacks` (3), `target` (Opponent/Owner) | `ApplyStatusAction`. Logs an error and does nothing without a status. |
+| `PaydayEffect` | `coinsPerStep` (10), `damagePerStep` (1) | `DealDamageAction` for `coins / coinsPerStep * damagePerStep`, read from `context.Coins` when it fires, tagged with the tile's colour. Returns null without a purse or when the damage would be 0. |
+| `ColourCountDamageEffect` | `damagePerTile` (1) | `DealDamageAction` for `damagePerTile` per tile of the tile's colour on the board when it fires, tagged with that colour. Matched tiles are destroyed before effects fire, so its own match (and itself) don't count. Returns null for colourless tiles, without a board or tile (charms), or when the damage would be 0. |
+| `CleanseEffect` | `stacks` (1) | `CleanseAction` on the owner: removes `stacks` debuff stacks one at a time, each from the most recently applied debuff. |
+| `ShatterEffect` | `amount` (0 = all) | `RemoveBlockAction` on the opponent (ignores modifiers). Returns null when the opponent has no block. Only removes block before hits that come after it, so put it first in a tile's list; other tiles in the same match may fire earlier. |
 | `GainCoinsEffect` | `amount` (1) | Emits `CoinsGainedEvent`; the board adds the coins to `Board.Coins`, and the board view flies them to the coin counter once the tile has popped. Returns null without a purse. See [Coins](Coins.md). |
 
-The four combat effects derive from `CombatTileEffect`, which returns null outside a fight, otherwise
+The combat effects derive from `CombatTileEffect`, which returns null outside a fight, otherwise
 queues the action from `CreateAction(context)` and returns a plain `TileEffectActivatedEvent`. A charm can also
 fire one straight into the fight, off the board, with `CreateCharmAction(combat, charm)`: it builds the action with
 no board or tile (so `CreateAction` must not need them) and tags a hit with the charm (`DamageInfo.SourceCharm`).
@@ -336,7 +340,7 @@ These guarantee an operation always terminates, whatever the deck looks like.
 
 | Field | Default | Notes |
 |---|---|---|
-| `width`, `height` | 6 | Grid size. The design treats this as per-encounter data. |
+| `width`, `height` | 6 | Grid size. The design treats this as per-encounter data. `BoardView` builds the board at this size after held charms' changes (`PlayerCharms.GetBoardSize`, e.g. the Board Size charm). |
 | `fillerTiles` | empty | `TileDataSO`s a filler can be, picked at random. Empty/invalid → plain fillers of any colour. |
 | `comboRules` | empty | `ComboRule`s: `shape` and one `tiles` entry per colour. Empty → no combos. Each list element is labelled with its combo's name (the first tile's `DisplayName`, or the shape with no tiles), through a hidden `label` field that `BoardConfigSO.OnValidate` refreshes; the rules never read it. |
 

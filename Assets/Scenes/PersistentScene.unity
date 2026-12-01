@@ -175,7 +175,7 @@ MonoBehaviour:
   - Camera
   - GameUtilities
   - UI
-  startupEnvironmentScene: MainMenu
+  startupEnvironmentScene: Game
 --- !u!114 &1855207231
 MonoBehaviour:
   m_ObjectHideFlags: 0

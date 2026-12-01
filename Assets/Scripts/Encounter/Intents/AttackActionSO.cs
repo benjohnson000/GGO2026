@@ -8,20 +8,21 @@ namespace ggo2026
     {
         public override bool UsesHits => true;
 
-        public override CombatAction CreateAction(Combat combat, Combatant enemy, int amount)
+        public override CombatAction CreateAction(Combat combat, Combatant enemy, IntentActionEntry entry)
         {
-            return new DealDamageAction(enemy, combat.GetOpponent(enemy), Mathf.Max(0, amount));
+            return new DealDamageAction(enemy, combat.GetOpponent(enemy), Mathf.Max(0, entry.Amount));
         }
 
-        public override string Describe(int amount, int hits)
+        public override string Describe(IntentActionEntry entry)
         {
-            return hits > 1 ? $"Attack {amount}x{hits}" : $"Attack {amount}";
+            return entry.Hits > 1 ? $"Attack {entry.Amount}x{entry.Hits}" : $"Attack {entry.Amount}";
         }
 
-        public override void DescribeTooltip(EffectDescriber describer, int amount, int hits)
+        public override void DescribeTooltip(EffectDescriber describer, IntentActionEntry entry)
         {
+            int amount = entry.Amount;
             int live = describer.Combat != null ? describer.Combat.PreviewDamageDealt(describer.Owner, describer.Opponent, amount) : amount;
-            string times = hits > 1 ? $" {hits} times" : string.Empty;
+            string times = entry.Hits > 1 ? $" {entry.Hits} times" : string.Empty;
             describer.AddLine($"Deal {describer.Number(amount, live)} damage to you{times}.");
         }
     }

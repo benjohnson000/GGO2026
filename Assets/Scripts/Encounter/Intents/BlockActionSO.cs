@@ -6,15 +6,16 @@ namespace ggo2026
     [CreateAssetMenu(menuName = "GGO2026/Intent Action/Block", fileName = "new BlockAction")]
     public class BlockActionSO : IntentActionSO
     {
-        public override CombatAction CreateAction(Combat combat, Combatant enemy, int amount)
+        public override CombatAction CreateAction(Combat combat, Combatant enemy, IntentActionEntry entry)
         {
-            return new GainBlockAction(enemy, Mathf.Max(0, amount));
+            return new GainBlockAction(enemy, Mathf.Max(0, entry.Amount));
         }
 
-        public override string Describe(int amount, int hits) => $"Block {amount}";
+        public override string Describe(IntentActionEntry entry) => $"Block {entry.Amount}";
 
-        public override void DescribeTooltip(EffectDescriber describer, int amount, int hits)
+        public override void DescribeTooltip(EffectDescriber describer, IntentActionEntry entry)
         {
+            int amount = entry.Amount;
             int live = describer.Combat != null ? describer.Combat.PreviewBlockGained(describer.Owner, amount) : amount;
             describer.AddLine($"Gain {describer.Number(amount, live)} Block.");
         }

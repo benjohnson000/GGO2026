@@ -57,6 +57,24 @@ namespace ggo2026
         /// <summary>The player lost this charm. Undo whatever <see cref="OnGained"/> did.</summary>
         public virtual void OnLost(CharmContext context) { }
 
+        /// <summary>
+        /// A shop item costs <paramref name="price"/>. Returns what it should cost while this charm is held, e.g. less for
+        /// a discount. Applied in charm order through <see cref="PlayerCharms.GetShopPrice"/>. No side effects.
+        /// </summary>
+        public virtual int ModifyShopPrice(int price) => price;
+
+        /// <summary>
+        /// Resting heals <paramref name="heal"/> at <paramref name="maxHealth"/>. Returns how much it should heal while
+        /// this charm is held. Applied in charm order through <see cref="PlayerCharms.GetRestHeal"/>. No side effects.
+        /// </summary>
+        public virtual int ModifyRestHeal(int heal, int maxHealth) => heal;
+
+        /// <summary>
+        /// A fight's board is about to be built at <paramref name="size"/> (width, height). Returns the size to build it
+        /// at while this charm is held. Applied in charm order through <see cref="PlayerCharms.GetBoardSize"/>. No side effects.
+        /// </summary>
+        public virtual Vector2Int ModifyBoardSize(Vector2Int size) => size;
+
         /// <summary>The charm's tooltip card: name, "Charm", icon and description.</summary>
         public virtual void BuildCard(TooltipCard card)
         {

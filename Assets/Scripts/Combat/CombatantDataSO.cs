@@ -29,9 +29,11 @@ namespace ggo2026
         public CombatantPoses Poses => poses;
 
         /// <param name="health">Health carried over from an earlier fight. Negative means full health.</param>
-        public Combatant CreateCombatant(int health = -1)
+        /// <param name="maxHealthOverride">Max health to use instead of the asset's (e.g. raised by a charm). Below 1 uses the asset's.</param>
+        public Combatant CreateCombatant(int health = -1, int maxHealthOverride = -1)
         {
-            return new Combatant(DisplayName, maxHealth, health) { SwapsPerTurn = SwapsPerTurn, StartingStatuses = startingStatuses };
+            int max = maxHealthOverride >= 1 ? maxHealthOverride : maxHealth;
+            return new Combatant(DisplayName, max, health) { SwapsPerTurn = SwapsPerTurn, StartingStatuses = startingStatuses };
         }
     }
 }

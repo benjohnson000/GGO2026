@@ -175,6 +175,9 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 - Both the player and the enemy have a **health pool**. Tile effects chip away at the enemy's health. Losing all player health ends the run.
 - Turn-based: time is measured in player swaps, so cascades never cost time.
 - Decided: **a run is 5 encounters**, one per level (1–5), in order. Each level has a group of enemies; each encounter is a random enemy from its level's group.
+- Decided: **the run ends** when the player dies (defeat) or wins the last encounter (victory). An end screen then
+  shows a victory or defeat card, stats from the run (which ones is configurable), and Main Menu / New Run buttons.
+  The last win goes straight to the end screen, with no reward screen.
 
 ### Health, block and statuses
 
@@ -187,7 +190,7 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
 - **Health bar:** rectangular (a decorative frame is planned). Each damaging status (poison, and later others such as burn or bleed) shows its upcoming damage as its own coloured band, so several can show at once. The preview allows for preserved block.
 - **Block display:** block appears on the health bar with its own icon and number, not among the status icons.
 - **Damage display:** the main fill moves back as each hit lands, revealing a differently coloured underfill, which catches up once all effects have resolved.
-- **Overkill:** decided, the enemy's health can go below 0. The killing blow and every hit after it (e.g. from the victory finale, where every remaining effect tile fires) keep counting down past zero. Overkill has no reward attached yet. The player's health stops at 0.
+- **Overkill:** decided, the enemy's health can go below 0. The killing blow and every hit after it (e.g. from the victory finale, where every remaining effect tile fires) keep counting down past zero. Overkill has no reward of its own; the Piggy Overkill charm turns it into coins. The player's health stops at 0.
 - **Player health carries over** between encounters. This should be configurable in settings and changeable by a charm.
 - Charms and statuses hook into combat events such as damage taken (e.g. "whenever you take damage, apply 5 poison").
 
@@ -214,14 +217,15 @@ Core:
 | **Thorns** | Deals X damage back to the attacker each time it is hit. |
 | **Regen** | Heals X at the start of its owner's turn, then loses 1 stack. |
 | **Ritual** | Gains X Strength at the start of each of its owner's turns. |
+| **Burn** | Like Poison (deals its stacks as damage at the start of its owner's turn), but never decays. |
 
 Defensive:
 
 | Status | Effect |
 |---|---|
-| **Intangible** | Each hit deals at most 1 damage. Short duration (turns). |
+| **Intangible** | Each hit costs at most 1 health, after block, whatever kind of damage it is. Dread's kill still kills. Doesn't wear off over turns; each hit that costs health uses 1 stack. |
 | **Metallicize** | Gains X block at the end of each of its owner's turns. |
-| **Plated Armor** | Gains X block at the end of each turn. Loses 1 stack whenever unblocked damage gets through. Fits the Armoured affix. |
+| **Plated Armor** | Gains X block at the end of its owner's turn. Loses 1 stack whenever unblocked attack damage gets through. Fits the Armoured affix. |
 | **Buffer** | Prevents the next instance of health loss. Each stack prevents one. |
 | **Barricade** | Block is not lost at the start of its owner's turn. |
 | **Dread** | Works exactly like Slay the Spire 2's Doom: at the end of its owner's turn, if Dread stacks are at least its current health, it dies. Never decays. The player's turn ends when the enemy's intent fires (before it acts), the enemy's after its intent's actions. |
@@ -234,7 +238,7 @@ Enemy powers (mostly on enemies, adapted to match-3):
 | **Angry** | Gains X Strength each time it is hit. |
 | **Enrage** | Gains X Strength each time the player matches a given colour. |
 | **Hex** | Each match adds a black enemy tile to the player's pool. |
-| **Beat of Death** | The player takes 1 damage per swap. |
+| **Beat of Death** | A debuff on the player: after every swap, the player loses health equal to its stacks, ignoring block. Never decays. |
 | **Slow** | Takes 10% more damage per tile matched this turn. Rewards big cascades. |
 | **Invincible** | Caps the damage it can take per turn. Counters huge cascade turns. |
 | **Constricted** | Takes X damage at the start of its owner's turn. Never decays. |
@@ -302,6 +306,18 @@ Enemy powers (mostly on enemies, adapted to match-3):
 - Whenever you take X damage or less, reduce it to 1.
 - Every time a tile deals direct damage, this charm deals X damage.
 - Every 8 tiles destroyed, fire a laser from the charm at a random tile (the icon counts down the tiles left).
+- **Lazy Shift:** when you end your turn, gain 3 block for each swap you didn't use.
+- **Piggy Overkill:** after winning a fight, gain 1 coin for every 5 overkill damage.
+- **Bounty Poster:** after defeating an enemy, gain 8 coins.
+- **Coupon:** shop prices are 20% lower.
+- **Pillow:** resting heals an extra 10% of max health.
+- **Board Size:** your board is 1 column wider (or 1 row taller, set per charm).
+- **Piggy Bank:** every 10 tiles destroyed, gain 1 coin.
+- **Spark Plug:** at the end of your turn, deal 2 damage.
+- **Turn Start Max Health:** at the start of your turn, gain 1 max HP. 10 uses for the whole run; the icon counts down the uses left.
+- **Extra Swaps:** get 1 more swap each turn.
+- **Max Health:** raise your max health by 10 (and heal 10).
+- **IOU:** you can spend up to 50 coins more than you have (go into debt). Coins gained later pay it off.
 
 ### Implementation notes
 
@@ -335,7 +351,7 @@ Enemy powers (mostly on enemies, adapted to match-3):
 ## Open Questions
 
 - Does poison damage ignore block? (The poison asset has a toggle, on by default. Block is lost before poison ticks, so this only matters when block is preserved or gained again first.)
-- Status catalogue: where Intangible, Slow and Invincible go in the damage order (Strength, then Weak and Vulnerable, then block is built). When does "this turn" reset for Slow and Invincible? Do Constricted and Beat of Death ignore block?
+- Status catalogue: where Slow and Invincible go in the damage order (Strength, then Weak and Vulnerable, then block is built). When does "this turn" reset for Slow and Invincible? Do Constricted and Burn ignore block? (Burn follows the Poison asset's toggle for now.)
 - Enemy tiles: does black match with other black tiles? Are enemy tiles removed from the pool when the encounter ends?
 - What boss phases change, given that board-shifting enemy actions are out of scope.
 - Enemy roster and affix list for the jam.
@@ -345,7 +361,7 @@ Enemy powers (mostly on enemies, adapted to match-3):
 - Player-facing name for match effects: "Activated" or "Match". "Match effect" is used in this doc for now.
 - Shift mechanics beyond the basic swap (the theme): special tiles, abilities, or other ways to rearrange the board.
 - Combo tiles: effects for the square, T/L and 5-line combos; combo + combo swaps; whether tiles destroyed by a combo trigger their match effects.
-- Run structure: map or linear progression, boss, what happens after the last encounter. (Between encounters is decided; see [Events](#events). The number of encounters is decided; see [Encounters](#encounters).)
+- Run structure: map or linear progression, boss. (Between encounters is decided; see [Events](#events). The number of encounters and the end of a run are decided; see [Encounters](#encounters).)
 - Platform (WebGL?). Input is settled as drag-to-swap; see Swapping and resolving.
 - Art direction. Decided: placeholder coloured shapes are used for now.
 - Tile visuals: does the icon or the shape identify the effect, and what do the others (icon, pattern) communicate?

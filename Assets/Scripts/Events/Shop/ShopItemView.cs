@@ -37,11 +37,17 @@ namespace ggo2026
         public ShopItemSO Item { get; private set; }
         public bool IsSold { get; private set; }
 
+        /// <summary>What the item costs here: its <see cref="ShopItemSO.Price"/> after charm discounts, as set by the shop.</summary>
+        public int Price { get; private set; }
+
         /// <summary>World position things fly from when bought.</summary>
         public Vector3 Origin => tileView != null && tileView.gameObject.activeSelf ? tileView.transform.position : transform.position;
 
-        /// <summary>Shows <paramref name="item"/> and calls <paramref name="onClicked"/> with this view when it is clicked.</summary>
-        public void Bind(ShopItemSO item, Action<ShopItemView> onClicked)
+        /// <summary>
+        /// Shows <paramref name="item"/> at <paramref name="price"/> (its price after charm discounts) and calls
+        /// <paramref name="onClicked"/> with this view when it is clicked.
+        /// </summary>
+        public void Bind(ShopItemSO item, int price, Action<ShopItemView> onClicked)
         {
             Item = item;
             clicked = onClicked;
@@ -64,8 +70,15 @@ namespace ggo2026
                 Debug.LogError($"{name}: ShopItemView has no {(isCharm ? "Charm View" : "Tile View")} assigned, so {item.DisplayName} isn't shown.", this);
             }
 
-            if (priceText != null) priceText.text = string.Format(priceFormat, item.Price);
+            SetPrice(price);
             if (soldRoot != null) soldRoot.SetActive(false);
+        }
+
+        /// <summary>Changes the price shown and charged, e.g. after a discount charm is bought.</summary>
+        public void SetPrice(int price)
+        {
+            Price = Mathf.Max(0, price);
+            if (priceText != null) priceText.text = string.Format(priceFormat, Price);
         }
 
         /// <summary>Greys the button out and tints the price when the player can't afford it.</summary>

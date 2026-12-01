@@ -30,6 +30,9 @@ namespace ggo2026
         /// <summary>True once every encounter has been won.</summary>
         public bool IsComplete => Index >= enemies.Count;
 
+        /// <summary>True during the run's last encounter: winning it wins the run.</summary>
+        public bool IsFinalEncounter => enemies.Count > 0 && Index == enemies.Count - 1;
+
         /// <summary>The enemy of the current encounter, or null once the run is complete (or its level was empty).</summary>
         public EnemyDataSO CurrentEnemy => IsComplete ? null : enemies[Index];
 

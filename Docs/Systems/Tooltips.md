@@ -150,6 +150,10 @@ where its `Owner` is the enemy:
 | `GainBlockEffect` | Gain 5 Block. |
 | `HealEffect` | Heal 2. |
 | `GainCoinsEffect` | Gain 1 coin. / Gain 3 coins. |
+| `PaydayEffect` | Deal 1 damage per 10 coins you have. (rate only; the describer has no purse) |
+| `ColourCountDamageEffect` | Deal 1 damage per other red tile on the board. |
+| `CleanseEffect` | Remove 1 debuff stack. / Remove 2 debuff stacks. |
+| `ShatterEffect` | Remove all enemy block. / Remove 5 enemy block. |
 | `ApplyStatusEffect` | Apply 3 Poison. (enemy) / Gain 2 Strength. (owner); negative stacks: Remove … from the enemy. / Lose … |
 | `LineClearEffect` | Destroy its whole row or column. |
 | `ColourBombEffect` | Swap with a tile to destroy every tile of its colour. |

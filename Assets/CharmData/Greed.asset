@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e237a25ecb3a3e7429174af3e7422310, type: 3}
+  m_Name: Greed
+  m_EditorClassIdentifier: ggo2026::ggo2026.OverkillCoinsCharmSO
+  displayName: 
+  icon: {fileID: -4605970022383117546, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
+  pulseOnTrigger: 1
+  description: 
+  damagePerCoin: 2
+  coinProjectile: {fileID: 0}

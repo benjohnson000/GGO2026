@@ -76,6 +76,10 @@ public class DoorClosedState : BaseState<EDoorState>
   `LoadEnvironment(name, transitionInfo = null, startClosed = false)`. Ignored while a transition is running.
   `startClosed` skips the close animation (the close behaviour runs with duration 0, so it snaps to
   covered) and only plays the open. `startupEnvironmentScene` is loaded on `Start` with `startClosed: true`.
+- `LoadEnvironmentReloading(name, reloadUtilityScenes, transitionInfo = null)` does the same, but while the screen
+  is covered it also unloads and loads again each listed utility scene (after the old environment unloads, before
+  the new one loads). Used to start a new run by reloading the `UI` scene, where the run's state lives (see
+  [Run End](RunEnd.md)).
 
 `EnvironmentShown` (`Action<string>`) is raised with the scene's name once a new environment scene has loaded and
 the transition has finished opening. `CurrentEnvironment` and `IsTransitioning` can be read at any time.

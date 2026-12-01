@@ -51,6 +51,20 @@ namespace ggo2026
             return healed;
         }
 
+        /// <summary>
+        /// Raises max health by <paramref name="amount"/> and heals the same amount (lowers it for a negative amount,
+        /// keeping health at or below the new max). Max stays at least 1. Used by charms such as Max Health outside fights;
+        /// the next fight starts with the new max.
+        /// </summary>
+        public void ChangeMax(int amount)
+        {
+            if (amount == 0) return;
+
+            int max = Mathf.Max(1, Max + amount);
+            int health = amount > 0 ? Current + amount : Current;
+            Set(Mathf.Clamp(health, 0, max), max);
+        }
+
         /// <summary>Stores what a fight left the player with, e.g. once it is won.</summary>
         public void Record(int health, int maxHealth)
         {

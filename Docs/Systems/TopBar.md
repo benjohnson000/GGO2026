@@ -19,8 +19,8 @@ stays up through fights, rewards and events until the run ends.
   transition has finished opening. When that scene is in `showInScenes` (default `Game`), the panel `Show`s, so
   the slide is seen rather than happening behind the curtains.
 - Once in (`InRun`), later scene changes (Events, the next fight, a restarted fight) leave it alone.
-- `HideForRunEnd()` slides it out and clears `InRun`; the next run scene shown brings it back. Nothing calls it
-  yet, since run end isn't built.
+- `HideForRunEnd()` slides it out and clears `InRun`; the next run scene shown brings it back. The
+  [end screen](RunEnd.md) calls it as it comes in (when its `topBar` is assigned).
 - Without a `SceneController` (a scene played on its own), it just shows.
 
 While the bar is hidden (the main menu, and the moment between a fight scene loading and the curtains opening)

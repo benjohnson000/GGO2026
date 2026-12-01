@@ -183,7 +183,8 @@ the outline.
 and reordered in the tile inspector, each with a type picker (Animancer's polymorphic drawer), and stored
 inside the tile asset with their own values. How effects fire and how to add one is in
 [Board › Tile effects](Board.md#tile-effects). Board effects: `LineClearEffect`, `ColourBombEffect`, `LaserEffect`, `ExplosionEffect`. Combat
-effects: `DealDamageEffect`, `GainBlockEffect`, `HealEffect`, `ApplyStatusEffect`. Trigger order within a
+effects: `DealDamageEffect`, `GainBlockEffect`, `HealEffect`, `ApplyStatusEffect`, `PaydayEffect`,
+`ColourCountDamageEffect`, `CleanseEffect`, `ShatterEffect`. Trigger order within a
 match and cascade interaction are still **open design questions**.
 
 **Tooltip text** is generated: each effect overrides `TileEffect.Describe(EffectDescriber)` to add one line from

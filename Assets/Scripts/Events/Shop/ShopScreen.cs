@@ -105,7 +105,7 @@ namespace ggo2026
                 {
                     if (item == null || !item.IsValid) continue;
                     ShopItemView view = Instantiate(itemPrefab, layoutRoot);
-                    view.Bind(item, OnItemClicked);
+                    view.Bind(item, PriceOf(item), OnItemClicked);
                     items.Add(view);
                 }
             }
@@ -236,11 +236,13 @@ namespace ggo2026
                 Debug.LogWarning($"{name}: no PlayerDeck found, so {item.DisplayName} can't be bought.", this);
                 return;
             }
-            if (!subscribedPurse.TrySpend(item.Price)) return;
+            if (!subscribedPurse.TrySpend(view.Price)) return;
 
             if (item.Charm != null)
             {
                 context.Charms.Add(item.Charm);
+                // A discount charm bought here lowers the prices of what's left.
+                RefreshPrices();
             }
             else if (context.Deck.Add(item.Tile, item.TileCount) && context.DeckView != null)
             {
@@ -262,7 +264,22 @@ namespace ggo2026
         {
             foreach (ShopItemView view in items)
             {
-                view.SetAffordable(subscribedPurse != null && subscribedPurse.CanAfford(view.Item.Price));
+                view.SetAffordable(subscribedPurse != null && subscribedPurse.CanAfford(view.Price));
+            }
+        }
+
+        /// <summary>What <paramref name="item"/> costs, after the held charms' discounts (<see cref="PlayerCharms.GetShopPrice"/>).</summary>
+        private int PriceOf(ShopItemSO item)
+        {
+            return context != null && context.Charms != null ? context.Charms.GetShopPrice(item.Price) : item.Price;
+        }
+
+        /// <summary>Re-prices the unsold items, e.g. after a discount charm is bought.</summary>
+        private void RefreshPrices()
+        {
+            foreach (ShopItemView view in items)
+            {
+                if (!view.IsSold) view.SetPrice(PriceOf(view.Item));
             }
         }
 

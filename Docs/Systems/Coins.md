@@ -6,7 +6,7 @@ land on the icon.
 
 | Type | Role |
 |---|---|
-| `CoinPurse` | `Amount`, `Gain(amount)`, `CanAfford(cost)`, `TrySpend(cost)`, `Changed(old, new)`. Rules only |
+| `CoinPurse` | `Amount`, `DebtLimit`, `InDebt`, `Gain(amount)`, `CanAfford(cost)`, `TrySpend(cost)`, `Changed(old, new)`. Rules only. See [Debt](#debt) |
 | `CoinsView` | Singleton on the UI scene's top bar `Coins` object. Owns the run's purse, shows the count, flies coins in |
 | `GainCoinsEffect` (`Tiles/Effects/`) | Tile effect: gain `amount` coins (default 1) |
 | `CoinsGainedEvent` (`Board/Events/`) | `TileEffectActivatedEvent` subclass with `Amount`, emitted by `GainCoinsEffect` |
@@ -22,6 +22,16 @@ land on the icon.
 To add another source: call `CoinsView.instance.Purse.Gain(n)` where the rules decide it, then
 `CoinsView.instance.ShowGain(n, worldOrigin, colour, style)` when the presentation reaches it (or
 `ShowGain(n)` for no flight). Every gain needs a `ShowGain`, or the counter falls behind the purse.
+
+## Debt
+
+`CoinPurse.DebtLimit` (0 by default, never below 0) lets spending take `Amount` below 0, down to minus the limit:
+`CanAfford(cost)` is `cost <= Amount + DebtLimit`. Nothing else changes: gains add to the amount as usual, so they
+pay the debt off first. Lowering the limit while in debt keeps the debt and only stops further spending. The IOU
+charm (`DebtLimitCharmSO`) raises the limit while held; see [Charms](Charms.md#sample-charms-library).
+
+Effects that read `Amount` must allow for it being negative (`PaydayEffect` deals nothing then). `CoinsView` shows
+the negative count (with `numberFormat` `000`, -5 shows as `-005`) in `debtColour`.
 
 ## Ownership and lifetime
 
@@ -48,6 +58,7 @@ at once. Projectiles are moved to the UI scene, so they still arrive if the figh
 | `startingCoins` | 0 | Coins at the start |
 | `countText` | – | TMP text showing the count |
 | `numberFormat` | `000` | `int.ToString` format. `0` for no padding |
+| `debtColour` | red | Count colour while it is below 0. Otherwise the text keeps its own colour |
 | `target` | this object | Where coins land: the coin icon |
 | `pulseTarget` | `target` | Scaled up to `pulseScale` (1.25) and back over `pulseDuration` (0.15 s) as each coin lands |
 | `collectSound` | – | Optional `SoundProfileSO`, played through `SFXManager` each time coins are added to the count (each landing coin, or once for an instant gain) |

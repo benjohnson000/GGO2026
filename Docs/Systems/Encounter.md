@@ -10,13 +10,13 @@ swaps left are combat state, so statuses and charms can change them.
 | `Encounter` | Plain C#. Owns the `Combat`, picks intents, counts the swaps in the player's turn, runs enemy turns. |
 | `EnemyDataSO` | A `CombatantDataSO` with a list of `EnemyIntent`s, the intent order (`startupIntents`, `interruptIntents`, `randomIntents`) and a list of `RewardSource`s offered after a win (default 10 coins; see [Rewards](Rewards.md)). `CreateIntentSchedule(rng)` builds the order for one fight; `CreateRewards(rng)` rolls the rewards. **Create › GGO2026 › Enemy**. |
 | `EncounterPoolSO` | The run's levels: one group of `EnemyDataSO`s per encounter, in order (default 5). `Pick(level, rng)` returns a random enemy of a level (equally likely, empty slots skipped); `PickRun(rng)` one per level. **Create › GGO2026 › Encounter Pool**. See [Run encounters](#run-encounters). |
-| `RunEncounters` | Singleton in the UI scene. Picks the run's enemies from its `pool` on `Awake` (`NewRun()` re-rolls), and tracks `Index`, `CurrentEnemy`, `IsComplete`; `CompleteEncounter()` moves on. |
+| `RunEncounters` | Singleton in the UI scene. Picks the run's enemies from its `pool` on `Awake` (`NewRun()` re-rolls), and tracks `Index`, `CurrentEnemy`, `IsFinalEncounter`, `IsComplete`; `CompleteEncounter()` moves on. |
 | `EnemyIntent` | Serializable: `label` and a list of `IntentActionEntry`s. |
 | `IntentSchedule` | Plain C#. One fight's intent order: `Next()` for each turn, `Interrupt()` when an Interrupt status runs out. On the enemy as `Combatant.IntentSchedule`. |
 | `IntentRef` | Serializable: an intent of the same enemy, by label. Drawn as a dropdown by `IntentRefDrawer` (`Editor/`). |
 | `WeightedIntentRef` | Serializable: an `IntentRef` and a `weight`, for the random pool. Drawn on one line by `WeightedIntentRefDrawer`. |
-| `IntentActionEntry` | Serializable line of an intent: an `IntentActionSO` plus `amount` and, for attacks, `hits`. |
-| `IntentActionSO` (`Intents/`) | A reusable action asset ("Attack", "Apply Poison"): the rules, icon, projectile and colour. Subclasses `AttackActionSO`, `BlockActionSO`, `ApplyStatusActionSO`. **Create › GGO2026 › Intent Action › …** |
+| `IntentActionEntry` | Serializable line of an intent: an `IntentActionSO` plus `amount`, `hits` (attacks) and `status` (Apply Status). |
+| `IntentActionSO` (`Intents/`) | A reusable action asset ("Attack", "Apply Status"): the rules, icon, projectile and colour. Subclasses `AttackActionSO`, `BlockActionSO`, `ApplyStatusActionSO`, `SnoozeActionSO`. **Create › GGO2026 › Intent Action › …** |
 | `EncounterStep` | A run of events from `AdvanceSwap`: either one hit of one intent entry's (`Entry`, `Action`, `ActionIndex`, `Hit`, `HitCount`) or the rest (`Entry` null). |
 | `IntentChangedEvent` | Logged by `SetIntentAction` / `InterruptIntentAction` (`Combat/Actions/`): `OldIntent`, `Intent`, `Interrupted`. Listeners get `OnIntentChanged`. |
 
@@ -46,6 +46,8 @@ stays loaded) picks a random enemy from each level's group when it wakes, so the
   still be played on its own.
 - After a win, `EncounterView` calls `CompleteEncounter()` when the reward screen closes, before loading the next
   scene. A lost fight doesn't advance, so restarting it meets the same enemy.
+- With the UI scene's `EndScreen`, a loss or a win in the last encounter (`IsFinalEncounter`) ends the run instead:
+  see [Run End](RunEnd.md). A new run reloads the UI scene, which re-rolls the enemies.
 
 **Setup:** create an Encounter Pool asset and fill each level's `enemies`. In the UI scene, add `RunEncounters` to an
 object that stays active (e.g. next to `PlayerHealth`) and assign the pool.
@@ -61,7 +63,8 @@ object that stays active (e.g. next to `PlayerHealth`) and assign the pool.
    turn, even with no intent (it then does nothing, but turn triggers still run):
 
 ```
-EndTurn(Player)      // player turn-end triggers (Dread)
+EndTurn(Player)      // player turn-end triggers (Dread); the countdown still shows the swaps left unused
+swaps to 0           // only after End Turn: SetCountdownAction(enemy, 0)
 StartTurn(Enemy)     // enemy block lost, enemy per-turn poison ticks
 intent actions       // the intent shown now (maybe an interrupt's Snooze); each hit resolved on its own as one EncounterStep
 EndTurn(Enemy)       // enemy turn-end triggers (Dread)
@@ -70,9 +73,10 @@ next intent          // SetIntentAction(enemy, schedule.Next())
 reset swaps          // SetCountdownAction(enemy, combat.GetSwapsPerTurn(player))
 ```
 
-`EndTurn()` ends the player's turn with swaps left: it sets them to 0 (`SetCountdownAction(enemy, 0)`) and runs
-the same enemy turn. No `EndSwapAction` fires, since no swap was made, and a listener adding swaps back doesn't
-stop it.
+`EndTurn()` ends the player's turn with swaps left and runs the same enemy turn. The player's turn-end triggers run
+while the countdown still holds the swaps left (so a charm such as Lazy Shift can count them), then it is set to 0
+(`SetCountdownAction(enemy, 0)`). No `EndSwapAction` fires, since no swap was made, and a listener adding swaps back
+doesn't stop it.
 
 If an interrupt happened during the enemy's turn (e.g. from Thorns), the interrupt intent it switched to stays
 for the next turn instead of a new pick (`IntentSchedule.InterruptCount` tells).
@@ -190,20 +194,21 @@ hits landing in one resolve before their stack losses have run.
 ## Intent actions
 
 Actions are assets, made once and shared by every enemy (e.g. `Attack`, `Heavy Attack`, `Block`,
-`Apply Poison`, `Gain Strength`). An enemy's intent lists **entries**, each an action asset and its numbers,
-drawn on one line by `IntentActionEntryDrawer` (`Editor/`):
+`Apply Status`, `Gain Status`). An enemy's intent lists **entries**, each an action asset and its numbers,
+drawn on one line by `IntentActionEntryDrawer` (`Editor/`). Status actions also show the entry's status:
 
 ```
 Intent "Venom Bite"   weight 1
-  [Attack       ] [ 6] x [2]
-  [Apply Poison ] [ 3]
+  [Attack       ]            [ 6] x [2]
+  [Apply Status ] [Poison  ] [ 3]
 ```
 
-| Asset (Create › GGO2026 › Intent Action) | Own fields | Entry's `amount` | Uses `hits` | Does |
-|---|---|---|---|---|
-| `AttackActionSO` (*Attack*) | – | damage per hit | yes | `DealDamageAction(enemy, player, amount)` once per hit |
-| `BlockActionSO` (*Block*) | – | block | no | `GainBlockAction(enemy, amount)`. Lost at the start of the enemy's next turn. |
-| `ApplyStatusActionSO` (*Apply Status*) | `status`, `target` (Opponent = player, Owner = enemy) | stacks (negative removes) | no | `ApplyStatusAction` |
+| Asset (Create › GGO2026 › Intent Action) | Own fields | Entry's `amount` | Uses `hits` | Uses `status` | Does |
+|---|---|---|---|---|---|
+| `AttackActionSO` (*Attack*) | – | damage per hit | yes | no | `DealDamageAction(enemy, player, amount)` once per hit |
+| `BlockActionSO` (*Block*) | – | block | no | no | `GainBlockAction(enemy, amount)`. Lost at the start of the enemy's next turn. |
+| `ApplyStatusActionSO` (*Apply Status*) | `target` (Opponent = player, Owner = enemy) | stacks (negative removes) | no | yes | `ApplyStatusAction(target, entry's status, amount)`. Logs an error and does nothing without a status. Make one asset per target (e.g. "Apply Status" and "Gain Status") and pick the status on each entry. |
+| `SnoozeActionSO` (*Snooze*) | – | ignored | no | no | Nothing (no action, no projectile). Gives an idle intent an icon; shows no number. |
 
 Every action asset also has presentation fields (the rules never read them):
 
@@ -215,12 +220,14 @@ Every action asset also has presentation fields (the rules never read them):
 
 The number beside the icon is `amount`, `amount`x`hits` for a multi-hit attack (e.g. "6x2"), and the stacks
 without sign for statuses. `hits` is shown in the inspector only for actions whose `UsesHits` is true, and
-counts as 1 for the rest (and when 0).
+counts as 1 for the rest (and when 0). `status` is shown only for actions whose `UsesStatus` is true, and
+`IntentActionEntry.Status` is null for the rest.
 
 To add a kind of action, subclass `IntentActionSO` with a `[CreateAssetMenu]` (tuning fields only, no
-per-fight state) and implement `CreateAction(combat, enemy, amount)` (one hit) and `Describe(amount, hits)`.
-Override `UsesHits` for repeated actions, `DescribeAmount` for a different number, and
-`DescribeTooltip(describer, amount, hits)` for its tooltip line with live numbers; the default uses `Describe`.
+per-fight state) and implement `CreateAction(combat, enemy, entry)` (one hit) and `Describe(entry)`; read the
+entry's `Amount`, `Hits` and `Status`. Override `UsesHits` for repeated actions, `UsesStatus` to show the
+entry's status field, `DescribeAmount(entry)` for a different number, and `DescribeTooltip(describer, entry)`
+for its tooltip line with live numbers; the default uses `Describe`.
 
 ### Intent tooltip
 
@@ -232,6 +239,7 @@ Hovering `CombatantView.intentView` (any of its icons) shows an `IntentTooltipSo
 | `AttackActionSO` | Deal 9 damage to you. / Deal 9 damage to you 3 times. (after the enemy's Strength and Weak and your Vulnerable) |
 | `BlockActionSO` | Gain 5 Block. (after the enemy's Dexterity and Frail) |
 | `ApplyStatusActionSO` | Apply 2 Weak to you. / Gain 3 Strength. (on itself); negative: Remove … from you. / Lose … Adds the status's keyword card |
+| `SnoozeActionSO` | Do nothing. |
 
 Numbers are live from the fight (`CombatantView.Bind`'s `fight`, passed by `EncounterView`) and coloured when
 modifiers change them, as for [tiles](Tooltips.md#tiles). The view adds a `TooltipTrigger` to the intent root
@@ -282,7 +290,8 @@ projectiles, so the new intent pops in after the hits land.
   coroutine. Without an `IntentView` they fly from the enemy's hit point; with no projectile they show at once.
 - `CombatantView.intentView` (enemy only): see [Intent display](#intent-display).
 - `EncounterView.EventShown` is raised for each event as it is shown (after its projectile, in order), for UI
-  that should follow playback rather than live state.
+  that should follow playback rather than live state. Each shown event is also counted for the
+  [run stats](RunEnd.md#stats).
 - **`TurnView`** (`Combat/View/`): the swaps-left counter and End Turn button. `countText` shows the enemy's
   `IntentCountdown` through `format` (`{0}` is the number, `\n` a new line), punched (`punchBump`,
   `punchDuration`, `punchTarget`) when it changes. It ticks the moment a swap is made (or End Turn pressed),
@@ -304,5 +313,5 @@ projectiles, so the new intent pops in after the hits land.
 ## Not built yet
 
 - The Stun status, enemy tiles, affixes, intent combos inside the random pool, and conditions (e.g. HP phases).
-- The end of a run: after the last encounter is won, the next fight falls back to `EncounterView.enemyData`
-  (with a warning). A lost run doesn't re-roll the enemies either.
+- Without an `EndScreen` in the UI scene, the run never ends: after the last encounter is won, the next fight falls
+  back to `EncounterView.enemyData` (with a warning), and a lost run doesn't re-roll the enemies.

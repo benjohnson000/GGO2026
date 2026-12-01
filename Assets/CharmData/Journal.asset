@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 720a4f662b1858247b4a8dc886a9227d, type: 3}
+  m_Name: Journal
+  m_EditorClassIdentifier: ggo2026::ggo2026.VictoryCoinsCharmSO
+  displayName: 
+  icon: {fileID: 1877658977507070572, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
+  pulseOnTrigger: 1
+  description: 
+  coins: 15
+  coinProjectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}

@@ -32,29 +32,32 @@ namespace ggo2026
         /// <summary>True if an entry's hit count means anything for this action, so the inspector shows it.</summary>
         public virtual bool UsesHits => false;
 
+        /// <summary>True if an entry's status means anything for this action, so the inspector shows it.</summary>
+        public virtual bool UsesStatus => false;
+
         /// <summary>
-        /// One use of the action with <paramref name="amount"/> (one hit, for attacks; <see cref="Encounter"/> calls this
-        /// once per hit), or null for none.
+        /// One use of <paramref name="entry"/> (one hit, for attacks; <see cref="Encounter"/> calls this once per hit),
+        /// or null for none.
         /// </summary>
-        public abstract CombatAction CreateAction(Combat combat, Combatant enemy, int amount);
+        public abstract CombatAction CreateAction(Combat combat, Combatant enemy, IntentActionEntry entry);
 
         /// <summary>Short text, e.g. "Attack 6x3", used for the intent's name when it has no label.</summary>
-        public abstract string Describe(int amount, int hits);
+        public abstract string Describe(IntentActionEntry entry);
 
         /// <summary>The number shown beside the icon, e.g. "6" or "6x3". Empty shows none.</summary>
-        public virtual string DescribeAmount(int amount, int hits)
+        public virtual string DescribeAmount(IntentActionEntry entry)
         {
-            return hits > 1 ? $"{amount}x{hits}" : amount.ToString();
+            return entry.Hits > 1 ? $"{entry.Amount}x{entry.Hits}" : entry.Amount.ToString();
         }
 
         /// <summary>
-        /// Adds this action's line to the intent's tooltip, with live numbers when <see cref="EffectDescriber.Combat"/>
+        /// Adds <paramref name="entry"/>'s line to the intent's tooltip, with live numbers when <see cref="EffectDescriber.Combat"/>
         /// is set (its <see cref="EffectDescriber.Owner"/> is the enemy), plus a keyword card for anything it mentions.
         /// Must change nothing. Defaults to <see cref="Describe"/>.
         /// </summary>
-        public virtual void DescribeTooltip(EffectDescriber describer, int amount, int hits)
+        public virtual void DescribeTooltip(EffectDescriber describer, IntentActionEntry entry)
         {
-            describer.AddLine(Describe(amount, hits) + ".");
+            describer.AddLine(Describe(entry) + ".");
         }
     }
 }

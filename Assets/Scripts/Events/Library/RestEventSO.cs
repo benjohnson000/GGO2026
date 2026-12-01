@@ -15,8 +15,15 @@ namespace ggo2026
         [TextArea]
         [SerializeField] private string resultFormat = "You heal {0}.\nHealth: {1} / {2}";
 
-        /// <summary>Health a rest heals at <paramref name="maxHealth"/>.</summary>
-        public int HealAmount(int maxHealth) => Mathf.CeilToInt(maxHealth * healPercent);
+        /// <summary>
+        /// Health a rest heals at <paramref name="maxHealth"/>, after the held charms' bonuses
+        /// (<see cref="PlayerCharms.GetRestHeal"/>) when <paramref name="charms"/> is given.
+        /// </summary>
+        public int HealAmount(int maxHealth, PlayerCharms charms = null)
+        {
+            int heal = Mathf.CeilToInt(maxHealth * healPercent);
+            return charms != null ? charms.GetRestHeal(heal, maxHealth) : heal;
+        }
 
         /// <summary>Only offered while the player is below max health.</summary>
         public override bool CanOffer(EventContext context)
@@ -34,7 +41,7 @@ namespace ggo2026
                 return;
             }
 
-            int healed = health.Heal(HealAmount(health.Max));
+            int healed = health.Heal(HealAmount(health.Max, context.Charms));
             string body = string.Format(resultFormat, healed, health.Current, health.Max);
             EventMessageScreen.ShowOrSkip(context.Message, DisplayName, body, Icon, () => onFinished(true));
         }

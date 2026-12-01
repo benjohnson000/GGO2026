@@ -17,6 +17,7 @@ For what the game *is*, see [DESIGN.md](DESIGN.md). For coding conventions, see
 | `Assets/Scripts/Deck/` | `ggo2026` | `Deck` (the run's deck), `PlayerDeck` (owner, UI scene), `DeckScreen` (deck menu) | [Tiles and Deck](Systems/TilesAndDeck.md#run-deck) |
 | `Assets/Scripts/Charms/` | `ggo2026` | `CharmDataSO`, `Charm`, `PlayerCharms` (owner, UI scene), `CharmBarView`, `CharmIconView`; `Library/` for the charms | [Charms](Systems/Charms.md) |
 | `Assets/Scripts/Coins/` | `ggo2026` | `CoinPurse` (rules), `CoinsView` (top bar counter, flying coins) | [Coins](Systems/Coins.md) |
+| `Assets/Scripts/Run/` | `ggo2026` | `RunStat`, `RunStats` (rules), `PlayerRunStats` (owner, UI scene), `EndScreen`, `EndScreenConfigSO`, `EndScreenStatLine`, `EndScreenStatRow` | [Run End](Systems/RunEnd.md) |
 | `Assets/Scripts/UI/` | `ggo2026` | `TopBar` (hides the top bar outside a run, slides it in for one) | [Top Bar](Systems/TopBar.md) |
 | `Assets/Scripts/Rewards/` | `ggo2026` | `Reward` and subclasses, `RewardSource` and subclasses, `RewardScreen`, `RewardListItemView`, `RewardListSO` (global rewards), `TileRewardPoolSO`, `TileChoiceScreen`, `TileRewardItemView` | [Rewards](Systems/Rewards.md) |
 | `Assets/Scripts/Events/` | `ggo2026` | The Events scene between fights: `EventDataSO` and the events in `Library/`, `EventPoolSO`, `EventPicker`, `EventView`, message, deck picker, colour picker and `Shop/` screens | [Events](Systems/Events.md) |
@@ -59,7 +60,7 @@ All gameplay runs in additively loaded scenes. Build order (`ProjectSettings/Edi
 | 1 | `Camera` | Utility scene | `Main Camera` |
 | 2 | `GameUtilities` | Utility scene | `InputManager`, `EventSystem` |
 | 3 | `Game` | Environment scene (swapped by transitions) | `Board` (`BoardView`), world-space `Canvas` |
-| 4 | `UI` | Utility scene, loaded at startup | `Canvas` (world space, `TopBar`) with `TopBarMenu` (`CoinsView` on `Coins`, `PlayerHealthView` on `Health`); hidden in the main menu, see [Top Bar](Systems/TopBar.md) |
+| 4 | `UI` | Utility scene, loaded at startup; reloaded to start a new run | `Canvas` (world space, `TopBar`, `EndScreen`) with `TopBarMenu` (`CoinsView` on `Coins`, `PlayerHealthView` on `Health`); hidden in the main menu, see [Top Bar](Systems/TopBar.md) and [Run End](Systems/RunEnd.md) |
 | – | `Events` | Environment scene, loaded after the reward screen | `EventPicker` and the event screens. See [Events](Systems/Events.md) |
 
 Startup sequence:
@@ -132,6 +133,8 @@ Built:
   [Combat](Systems/Combat.md#player-health).
 - Run encounters: 5 levels, each a random enemy from that level's group in an `EncounterPoolSO`, rolled at the
   start by `RunEncounters` (UI scene). See [Encounter › Run encounters](Systems/Encounter.md#run-encounters).
+- Run end: a loss or the last win opens the end screen (victory/defeat card, configurable run stats, Main Menu and
+  New Run, which reload the UI scene to reset the run). See [Run End](Systems/RunEnd.md).
 - Infrastructure: scene loading, transitions, input, audio managers, save/load.
 
 Not built yet (see [DESIGN.md â€º Open Questions](DESIGN.md#open-questions) before starting any of these):
@@ -139,6 +142,7 @@ Not built yet (see [DESIGN.md â€º Open Questions](DESIGN.md#open-questions) 
 - Passive tile effects. Combat effects fire on destruction like board effects for now; whether that is the final trigger rule is an open question.
 - Stun and other statuses beyond Poison, enemy tiles, affixes.
 - Charm rewards on the reward screen (shops and treasure events give charms).
-- Run state beyond the deck, coins, charms and health (all live in the UI scene for now; no run reset on defeat), map.
+- Run state beyond the deck, coins, charms, health and stats (all live in the UI scene for now; a new run reloads
+  it), map.
 - Audio is coded but `SFXManager` / `MusicManager` are not placed in any scene.
 - Save data structures (the `SaveLoadSystem` is ready but unused).

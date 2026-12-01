@@ -15,9 +15,6 @@ EditorBuildSettings:
     path: Assets/Scenes/Camera.unity
     guid: 2a9aa6761c101524898d2b6e44c554c4
   - enabled: 1
-    path: Assets/Scenes/MainMenu.unity
-    guid: d6574d10978f41743b09ca2ee5ef457c
-  - enabled: 1
     path: Assets/Scenes/Game.unity
     guid: 8c9cfa26abfee488c85f1582747f6a02
   - enabled: 1
