@@ -277,11 +277,14 @@ Enemy powers (mostly on enemies, adapted to match-3):
 ### Example charms
 
 - Matching your least common colour deals +2 damage.
-- Filler tiles deal 1 damage when matched (rewards thin decks).
+- Plain tiles (no effect, fillers included) deal 1 damage when matched. Decided: it counts plain tiles, not only true fillers, because fillers rarely appear unless the deck is smaller than the board.
 - +1 damage per 10 tiles in your pool (rewards large decks).
 - Destroying a black tile grants 1 block.
 - When an enemy attack countdown reaches 1, gain 3 block.
 - Every 3rd cascade in a turn heals 1.
+- Whenever you take X damage or less, reduce it to 1.
+- Every time a tile deals direct damage, this charm deals X damage.
+- Every 8 tiles destroyed, fire a laser from the charm at a random tile (the icon counts down the tiles left).
 
 ### Implementation notes
 

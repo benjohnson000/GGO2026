@@ -15,6 +15,7 @@ namespace ggo2026
         [SerializeField] private List<CharmDataSO> startingCharms = new List<CharmDataSO>();
 
         private readonly List<CharmDataSO> charms = new List<CharmDataSO>();
+        private readonly Dictionary<CharmDataSO, int> shownCounters = new Dictionary<CharmDataSO, int>();
         private bool startingCharmsAdded;
 
         /// <summary>Raised after a charm is added or removed.</summary>
@@ -22,6 +23,9 @@ namespace ggo2026
 
         /// <summary>Raised when a fight shows a charm triggering (<see cref="CharmTriggeredEvent"/>), so its icon can flash.</summary>
         public event Action<CharmDataSO> TriggerShown;
+
+        /// <summary>Raised when a charm's counter is shown (<see cref="CharmCounterChangedEvent"/>), or null when it is hidden.</summary>
+        public event Action<CharmDataSO, int?> CounterShown;
 
         /// <summary>The run's charms, in the order they were gained.</summary>
         public IReadOnlyList<CharmDataSO> Charms
@@ -65,6 +69,9 @@ namespace ggo2026
         /// <summary>A fresh <see cref="Charm"/> for each charm held, for one fight. Add each to the fight's <see cref="Combat"/> for the player.</summary>
         public List<Charm> CreateCharms()
         {
+            // Counters belong to the last fight's charms; the new ones show theirs as the fight sets them.
+            ClearCounters();
+
             CharmContext context = CreateContext();
             List<Charm> created = new List<Charm>();
             foreach (CharmDataSO data in Charms)
@@ -86,6 +93,31 @@ namespace ggo2026
         public void ShowTriggered(CharmDataSO data)
         {
             if (data != null) TriggerShown?.Invoke(data);
+        }
+
+        /// <summary>Called by the fight's view as it shows a <see cref="CharmCounterChangedEvent"/>. Null hides the counter.</summary>
+        public void ShowCounter(CharmDataSO data, int? value)
+        {
+            if (data == null) return;
+
+            if (value.HasValue) shownCounters[data] = value.Value;
+            else shownCounters.Remove(data);
+            CounterShown?.Invoke(data, value);
+        }
+
+        /// <summary>The counter last shown for <paramref name="data"/>, or null. For icons made after it was shown.</summary>
+        public int? GetShownCounter(CharmDataSO data)
+        {
+            return data != null && shownCounters.TryGetValue(data, out int value) ? value : (int?)null;
+        }
+
+        private void ClearCounters()
+        {
+            if (shownCounters.Count == 0) return;
+
+            List<CharmDataSO> shown = new List<CharmDataSO>(shownCounters.Keys);
+            shownCounters.Clear();
+            foreach (CharmDataSO data in shown) CounterShown?.Invoke(data, null);
         }
 
         /// <summary>The run's deck and coins, read from their owners in the UI scene.</summary>

@@ -12,7 +12,12 @@ namespace ggo2026
 
         protected override CombatAction CreateAction(TileEffectContext context)
         {
-            return new DealDamageAction(context.Owner, context.Opponent, amount, context.Tile.Colour);
+            // Fired by a charm, there is no tile, so the damage has no colour.
+            TileColour colour = context.Tile != null ? context.Tile.Colour : TileColour.None;
+            return new DealDamageAction(new DamageInfo(context.Owner, context.Opponent, amount, DamageKind.Attack, colour)
+            {
+                SourceTile = context.Tile,
+            });
         }
 
         public override void Describe(EffectDescriber describer)

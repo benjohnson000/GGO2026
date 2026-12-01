@@ -135,7 +135,10 @@ tile pops as its projectile lands. They wait to launch like a line blast does.
   time is the same for every hit, so pop times never decrease. The run ends no earlier than the last landing.
 - `LaunchProjectile` spawns the prefab at the firing tile, parented to the board, and launches it with
   `DamageProjectile.Launch(style, start, end, colour)` at the target cell's world centre (the point
-  overload, with no callback), tinted with the firing tile's shape colour. The style's launch and impact
+  overload, with no callback), tinted with the firing tile's shape colour. An effect a charm fired
+  (`TileEffectActivatedEvent.Charm` set, no tile) launches from the charm's icon instead
+  (`CharmBarView.TryGetIconPosition`, on the board's z), tinted with the charm's `CharmColour`
+  (`GetEffectOrigin` / `GetEffectColour`, also used for its combat and coin projectiles); see [Charms › Firing board effects](Charms.md#firing-board-effects). The style's launch and impact
   sounds play per projectile. A projectile can't start partway through its flight, so it may land up to a
   frame after its target starts to pop.
 - `PendingBlast` holds one entry per projectile (`HasTarget`, `Target`), one per line blast and one per

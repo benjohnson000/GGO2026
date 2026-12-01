@@ -19,8 +19,9 @@ namespace ggo2026
         {
             if (status == null)
             {
-                // Data is set: only tiles with data have effects.
-                Debug.LogError($"{context.Tile.Data.name}: ApplyStatusEffect has no status assigned.", context.Tile.Data);
+                // Data is set: only tiles with data have effects. A charm's effect has no tile.
+                if (context.Tile != null) Debug.LogError($"{context.Tile.Data.name}: ApplyStatusEffect has no status assigned.", context.Tile.Data);
+                else Debug.LogError("A charm's ApplyStatusEffect has no status assigned.");
                 return null;
             }
 

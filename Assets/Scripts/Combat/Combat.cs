@@ -20,6 +20,7 @@ namespace ggo2026
 
         private readonly Queue<CombatAction> queue = new Queue<CombatAction>();
         private readonly List<CombatListener> listeners = new List<CombatListener>();
+        private readonly Queue<CharmBoardEffect> boardEffects = new Queue<CharmBoardEffect>();
         private readonly List<CombatListener> buffer = new List<CombatListener>();
         // Separate, because previews are taken in the middle of resolving.
         private readonly List<CombatListener> previewBuffer = new List<CombatListener>();
@@ -63,6 +64,28 @@ namespace ggo2026
         public void RemoveListener(CombatListener listener)
         {
             listeners.Remove(listener);
+        }
+
+        /// <summary>
+        /// Holds a tile effect a charm wants fired on the board (<see cref="Charm.FireBoardEffect"/>) until the
+        /// <see cref="Board"/> takes it with <see cref="TryTakeBoardEffect"/>.
+        /// </summary>
+        public void RequestBoardEffect(CharmBoardEffect request)
+        {
+            if (request.Charm == null || request.Effect == null) throw new ArgumentNullException(nameof(request));
+            boardEffects.Enqueue(request);
+        }
+
+        /// <summary>Takes the oldest board effect a charm asked for. Called by the <see cref="Board"/>.</summary>
+        public bool TryTakeBoardEffect(out CharmBoardEffect request)
+        {
+            if (boardEffects.Count == 0)
+            {
+                request = default;
+                return false;
+            }
+            request = boardEffects.Dequeue();
+            return true;
         }
 
         /// <summary>
@@ -226,6 +249,18 @@ namespace ggo2026
             return Mathf.Max(1, swaps);
         }
 
+        /// <summary>
+        /// Lasers a laser tile of <paramref name="combatant"/>'s (the player's) fires: <paramref name="count"/> after its
+        /// listeners' <see cref="CombatListener.ModifyLaserCount"/> (charms), at least 1. Changes nothing.
+        /// </summary>
+        public int GetLaserCount(Combatant combatant, int count)
+        {
+            if (!IsInFight(combatant)) return Mathf.Max(1, count);
+
+            foreach (CombatListener listener in GetListenersOwnedBy(combatant, previewBuffer)) count = listener.ModifyLaserCount(this, count);
+            return Mathf.Max(1, count);
+        }
+
         internal void ResolveDamage(DamageInfo damage)
         {
             Combatant target = damage.Target;
@@ -382,6 +417,14 @@ namespace ggo2026
             if (charm == null || !IsInFight(charm.Owner)) return;
 
             Log(new CharmTriggeredEvent(charm));
+        }
+
+        /// <summary>Logs a charm's new counter, so its icon updates as the event is shown.</summary>
+        internal void ResolveCharmCounter(Charm charm, int? value)
+        {
+            if (charm == null || !IsInFight(charm.Owner)) return;
+
+            Log(new CharmCounterChangedEvent(charm, value));
         }
 
         internal void ResolveCountdown(Combatant target, int newCountdown)

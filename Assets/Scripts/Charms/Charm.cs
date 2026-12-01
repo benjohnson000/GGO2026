@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace ggo2026
 {
     /// <summary>
@@ -25,6 +27,32 @@ namespace ggo2026
         protected void Trigger(Combat combat)
         {
             combat.Enqueue(new CharmTriggeredAction(this));
+        }
+
+        /// <summary>The number last passed to <see cref="SetCounter"/> this fight, or null for no counter.</summary>
+        public int? Counter { get; private set; }
+
+        /// <summary>
+        /// Sets the number shown on this charm's icon (e.g. tiles until it next fires), or hides it with null. Queues a
+        /// <see cref="CharmCounterChangedEvent"/>, so the icon updates in order with the fight. A fresh charm is made each
+        /// fight, so set it in <see cref="CombatListener.OnFightStarted"/> to show the starting value. Like
+        /// <see cref="Trigger"/>, never call it from a modifier.
+        /// </summary>
+        protected void SetCounter(Combat combat, int? value)
+        {
+            Counter = value;
+            combat.Enqueue(new CharmCounterAction(this, value));
+        }
+
+        /// <summary>
+        /// Asks the board to fire <paramref name="effect"/> (e.g. a <see cref="LaserEffect"/>) as if from this charm. The
+        /// board fires it once the tile effects it is resolving have fired, before tiles fall, and the view sends its
+        /// projectiles from the charm's icon, tinted <paramref name="colour"/>. The effect has no tile
+        /// (<see cref="TileEffectContext.Tile"/> is null). Dropped once the fight is over. Call it after <see cref="Trigger"/>.
+        /// </summary>
+        protected void FireBoardEffect(Combat combat, TileEffect effect, Color colour)
+        {
+            combat.RequestBoardEffect(new CharmBoardEffect(this, effect, colour));
         }
     }
 }

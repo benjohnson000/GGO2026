@@ -1,5 +1,6 @@
 using System.Collections;
 using benjohnson;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,16 +9,23 @@ namespace ggo2026
     /// <summary>
     /// One charm in the <see cref="CharmBarView"/>, on the root of the bar's icon prefab. The prefab decides the size
     /// and look; this fills in the charm's sprite and colour, pulses (and optionally flashes) when the charm triggers,
-    /// and shows the charm's tooltip on hover.
+    /// shows the charm's counter if it has one (<see cref="ggo2026.Charm.SetCounter"/>), and shows the charm's tooltip
+    /// on hover.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
     public class CharmIconView : MonoBehaviour, ITooltipSource
     {
-        [Tooltip("Gets the charm's icon and colour. Must be a raycast target for the tooltip. A charm without an icon is a square of its colour.")]
+        [Tooltip("Gets the charm's icon, untinted (the Image keeps its own colour). Must be a raycast target for the tooltip.")]
         [SerializeField] private Image iconImage;
 
         [Tooltip("Optional. Flashes when the charm triggers, e.g. a Graphic Flash on the icon Image.")]
         [SerializeField] private GraphicFlash flash;
+
+        [Tooltip("Optional. Shows the charm's counter, e.g. tiles until it next fires.")]
+        [SerializeField] private TMP_Text countText;
+
+        [Tooltip("Optional. Shown only while the charm has a counter (e.g. the count's background). Hidden otherwise.")]
+        [SerializeField] private GameObject countRoot;
 
         [Tooltip("Scale at the top of the pulse when the charm triggers.")]
         [Min(1f)]
@@ -49,13 +57,27 @@ namespace ggo2026
             // Finds this view as its source. One added to the prefab is used as it is.
             if (!TryGetComponent(out TooltipTrigger _)) gameObject.AddComponent<TooltipTrigger>();
 
+            // Most charms have no counter; one that does shows it once the fight sets it.
+            SetCount(null);
+
             if (iconImage == null)
             {
                 Debug.LogError($"{name}: CharmIconView has no Icon Image assigned.", this);
                 return;
             }
+            // Shown untinted, in the icon art's own colours.
             iconImage.sprite = Charm.Icon;
-            iconImage.color = Charm.Colour;
+        }
+
+        /// <summary>Shows <paramref name="count"/> on the icon, or hides the counter when it is null.</summary>
+        public void SetCount(int? count)
+        {
+            if (countRoot != null) countRoot.SetActive(count.HasValue);
+            if (countText != null)
+            {
+                countText.gameObject.SetActive(count.HasValue);
+                countText.text = count.HasValue ? count.Value.ToString() : string.Empty;
+            }
         }
 
         /// <summary>Pulses the icon (and flashes it, with a <see cref="flash"/>) to show the charm just did something.</summary>

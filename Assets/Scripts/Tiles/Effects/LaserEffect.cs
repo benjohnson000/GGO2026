@@ -21,7 +21,8 @@ namespace ggo2026
 
         public override void Describe(EffectDescriber describer)
         {
-            string line = count == 1 ? "Destroy a random tile" : $"Destroy {count} random tiles";
+            int live = describer.Combat != null ? describer.Combat.GetLaserCount(describer.Owner, count) : count;
+            string line = live == 1 && count == 1 ? "Destroy a random tile" : $"Destroy {describer.Number(count, live)} random tiles";
             describer.AddLine(preferTilesWithEffects ? line + ", aiming for tiles with effects first." : line + ".");
         }
 
@@ -44,9 +45,12 @@ namespace ggo2026
                 }
             }
 
+            // Charms (ModifyLaserCount) change only lasers fired by tiles, not those a charm fires (no tile).
+            int lasers = context.Tile != null && context.Combat != null ? context.Combat.GetLaserCount(context.Owner, count) : count;
+
             List<Vector2Int> targets = new List<Vector2Int>();
-            TakeRandom(withEffects, targets, count, context.Random);
-            TakeRandom(others, targets, count - targets.Count, context.Random);
+            TakeRandom(withEffects, targets, lasers, context.Random);
+            TakeRandom(others, targets, lasers - targets.Count, context.Random);
             if (targets.Count == 0) return null;
 
             Vector2Int origin = context.Cell;

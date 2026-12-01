@@ -74,6 +74,9 @@ loop:
             effect.Activate(context) → TileEffectActivatedEvent (or null)
             Combat.Resolve() → its CombatEvents
             destroy each of its Targets (TileDestroyedEvent each; their effects queue with this as the cause)
+    for each board effect charms asked for (Combat.TryTakeBoardEffect; dropped once the fight is over):
+        fire it like a tile effect with no tile, from just above the top middle (event's Charm set)
+        fire the effects of the tiles it destroyed, as above
     refill off (victory finale)?      → ApplyGravity, cascade++, loop (no combos, no refill)
     place combo tiles                 → ComboCreatedEvent per combo
     ApplyGravity                      → TileMovedEvent per tile that fell

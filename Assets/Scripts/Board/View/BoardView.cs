@@ -515,7 +515,7 @@ namespace ggo2026
 
             float diameter = (explosion.Radius * 2 + 1) * settings.CellSize;
             ExplosionBlast.Create(circle, transform, CellToLocal(explosion.Cell), diameter, settings.ExplosionDuration,
-                GetEffectColour(explosion.Tile), age);
+                GetEffectColour(explosion), age);
         }
 
         /// <summary>
@@ -527,10 +527,10 @@ namespace ggo2026
             ProjectileStyleSO style = GetProjectileStyle(effect);
             if (style == null || style.Prefab == null) return;
 
-            Vector3 origin = transform.TransformPoint(CellToLocal(effect.Cell));
+            Vector3 origin = GetEffectOrigin(effect);
             // Parented to the board so it unloads with it.
             DamageProjectile projectile = style.Spawn(origin, transform);
-            projectile.Launch(style, origin, transform.TransformPoint(CellToLocal(target)), GetEffectColour(effect.Tile));
+            projectile.Launch(style, origin, transform.TransformPoint(CellToLocal(target)), GetEffectColour(effect));
         }
 
         /// <summary>Plays a line clear's sound and spawns its two arms, <paramref name="age"/> seconds into their flight.</summary>
@@ -546,7 +546,7 @@ namespace ggo2026
             Vector3 origin = CellToLocal(line.Cell);
             float speed = settings.LineBlastSpeed * settings.CellSize;
             float fade = settings.LineBlastFadeTime;
-            Color colour = GetEffectColour(line.Tile);
+            Color colour = GetEffectColour(line);
 
             LineBlast.Create(prefab, transform, origin, -direction, back * settings.CellSize, speed, fade, colour, age);
             LineBlast.Create(prefab, transform, origin, direction, forward * settings.CellSize, speed, fade, colour, age);
@@ -583,29 +583,49 @@ namespace ggo2026
 
                 CoinsGainedEvent coinsGained = activated as CoinsGainedEvent;
                 if (activated.CombatEvents.Count == 0 && coinsGained == null) continue;
-                if (views.ContainsKey(activated.Tile)) break;
+                // A charm's effect has no tile to wait for.
+                if (activated.Tile != null && views.ContainsKey(activated.Tile)) break;
 
-                // From the tile's cell, so hits and coins fly from the tile to their target.
-                Vector3 origin = transform.TransformPoint(CellToLocal(activated.Cell));
+                // From the tile's cell (or a charm's icon), so hits and coins fly from it to their target.
+                Vector3 origin = GetEffectOrigin(activated);
+                Color colour = GetEffectColour(activated);
                 if (encounter != null && activated.CombatEvents.Count > 0)
                 {
-                    encounter.Play(activated.CombatEvents, origin, GetEffectColour(activated.Tile), activated.Effect.Projectile);
+                    encounter.Play(activated.CombatEvents, origin, colour, activated.Effect.Projectile);
                 }
                 if (coinsGained != null)
                 {
                     CoinsView coins = CoinsView.instance;
-                    if (coins != null) coins.ShowGain(coinsGained.Amount, origin, GetEffectColour(activated.Tile), activated.Effect.Projectile);
+                    if (coins != null) coins.ShowGain(coinsGained.Amount, origin, colour, activated.Effect.Projectile);
                 }
             }
 
             return next;
         }
 
-        /// <summary>The colour of a tile's blast and projectiles: the one its shape is drawn in.</summary>
-        private Color GetEffectColour(Tile tile)
+        /// <summary>
+        /// The colour of an effect's blast and projectiles: the firing tile's shape colour, or the charm's chosen colour
+        /// for an effect a charm fired.
+        /// </summary>
+        private Color GetEffectColour(TileEffectActivatedEvent activated)
         {
+            if (activated.Tile == null) return activated.CharmColour;
             // Only tiles with data have effects, so a tile that fired always has some.
-            return tile.Data.GetShapeColor(settings.Palette);
+            return activated.Tile.Data.GetShapeColor(settings.Palette);
+        }
+
+        /// <summary>
+        /// Where an effect's projectiles start, in world space: its cell, or for an effect a charm fired, the charm's icon
+        /// in the charm bar (kept on the board's plane). Without a charm bar, a charm's cell is just above the board.
+        /// </summary>
+        private Vector3 GetEffectOrigin(TileEffectActivatedEvent activated)
+        {
+            Vector3 origin = transform.TransformPoint(CellToLocal(activated.Cell));
+            if (activated.Charm != null && CharmBarView.TryGetIconPosition(activated.Charm, out Vector3 icon))
+            {
+                origin = new Vector3(icon.x, icon.y, origin.z);
+            }
+            return origin;
         }
 
         /// <summary>The colour a tile's shape is drawn in, also for plain fillers without data (as <see cref="TileView"/> draws them).</summary>

@@ -207,6 +207,7 @@ namespace ggo2026
                 // Only the swap's own matches know the swap direction; cascades and chained effects do not.
                 Vector2Int? swapDirection = cascade == 0 && swapA.HasValue && swapB.HasValue ? swapB.Value - swapA.Value : (Vector2Int?)null;
                 FirePendingEffects(events, swapDirection);
+                FireCharmEffects(events);
 
                 // In the finale nothing new comes onto the board (no combos, no refill), but the tiles left still fall
                 // and any matches they make still resolve, until the board is still.
@@ -293,6 +294,29 @@ namespace ggo2026
             }
         }
 
+        /// <summary>
+        /// Fires the effects charms asked for (<see cref="Charm.FireBoardEffect"/>) while this cascade's tiles were
+        /// destroyed, each followed by the effects of the tiles it destroys. Those can make charms ask for more, which
+        /// fire in turn. Requests after the fight ends are dropped, as board triggers stop with it.
+        /// </summary>
+        private void FireCharmEffects(List<BoardEvent> events)
+        {
+            if (Combat == null) return;
+
+            while (Combat.TryTakeBoardEffect(out CharmBoardEffect request))
+            {
+                if (IsFightOver) continue;
+
+                // Every pending effect has fired by now; only the ones this request sets off are left to fire.
+                pendingEffects.Clear();
+                // Charms sit above the board, so their effects come from just above its top middle (lasers aim nearest first from there).
+                Vector2Int origin = new Vector2Int(Width / 2, Height);
+                TileEffectContext context = new TileEffectContext(this, null, origin, null, null, null, Combat, Coins, rng);
+                FireEffect(request.Effect, context, events, request.Charm.Data, request.Colour);
+                FirePendingEffects(events, null);
+            }
+        }
+
         private bool TryFindTile(Tile tile, out Vector2Int cell)
         {
             for (int x = 0; x < Width; x++)
@@ -310,9 +334,10 @@ namespace ggo2026
 
         /// <summary>
         /// Runs one effect, resolves the combat actions it queued, logs its event and destroys its targets
-        /// (whose own effects queue with this event as the cause).
+        /// (whose own effects queue with this event as the cause). <paramref name="charm"/> is set when a charm fired it,
+        /// with <paramref name="charmColour"/> for its projectiles.
         /// </summary>
-        private void FireEffect(TileEffect effect, TileEffectContext context, List<BoardEvent> events)
+        private void FireEffect(TileEffect effect, TileEffectContext context, List<BoardEvent> events, CharmDataSO charm = null, Color? charmColour = null)
         {
             TileEffectActivatedEvent activated = effect.Activate(context);
 
@@ -325,6 +350,8 @@ namespace ggo2026
                 activated = new TileEffectActivatedEvent(effect, context.Tile, context.Cell);
             }
             if (hasCombatEvents) activated.CombatEvents = combatEvents;
+            activated.Charm = charm;
+            if (charmColour.HasValue) activated.CharmColour = charmColour.Value;
             if (activated is CoinsGainedEvent coinsGained && Coins != null) Coins.Gain(coinsGained.Amount);
 
             events.Add(activated);

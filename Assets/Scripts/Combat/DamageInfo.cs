@@ -23,6 +23,18 @@ namespace ggo2026
         /// <summary>The status that dealt this hit (poison, Thorns, Dread), or null. Lets views show where it came from.</summary>
         public StatusDataSO SourceStatus { get; set; }
 
+        /// <summary>
+        /// The tile whose effect dealt this hit directly (<see cref="DealDamageEffect"/>), or null for anything else:
+        /// statuses, enemies, charms, and effects a charm fired. For "whenever a tile deals damage" triggers.
+        /// </summary>
+        public Tile SourceTile { get; set; }
+
+        /// <summary>
+        /// The charm that dealt this hit itself, or null. The fight's view flies it from the charm's icon in the charm's
+        /// <see cref="CharmDataSO.HitProjectile"/>, once everything before it has been shown.
+        /// </summary>
+        public CharmDataSO SourceCharm { get; set; }
+
         public DamageInfo(Combatant source, Combatant target, int amount, DamageKind kind = DamageKind.Attack, TileColour colour = TileColour.None)
         {
             Source = source;

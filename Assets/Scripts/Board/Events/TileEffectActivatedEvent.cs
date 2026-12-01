@@ -16,7 +16,17 @@ namespace ggo2026
         /// <summary>The effect that fired.</summary>
         public TileEffect Effect { get; }
 
+        /// <summary>The tile that fired, or null when a charm fired the effect (see <see cref="Charm"/>).</summary>
         public Tile Tile { get; }
+
+        /// <summary>
+        /// The charm that fired this effect through <see cref="ggo2026.Charm.FireBoardEffect"/>, or null when a tile did.
+        /// <see cref="Tile"/> is then null and <see cref="Cell"/> is just above the board's top middle.
+        /// </summary>
+        public CharmDataSO Charm { get; internal set; }
+
+        /// <summary>When <see cref="Charm"/> is set, the colour its projectiles are tinted (a tile uses its own colour).</summary>
+        public Color CharmColour { get; internal set; } = Color.white;
 
         /// <summary>The cell the tile was in when it fired.</summary>
         public Vector2Int Cell { get; }

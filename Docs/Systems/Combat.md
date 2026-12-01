@@ -72,6 +72,10 @@ same resolve, and its events go into the same list.
    listener gets `OnDamageDealt`.
 6. At 0 health or less the target dies: `IsDead`, `CombatantDiedEvent`, `OnCombatantDied`.
 
+`DamageInfo` also says where a hit came from: `Source` (the combatant, or null), `Kind`, `Colour`, `SourceStatus`
+(poison, Thorns…), `SourceTile` (the tile whose `DealDamageEffect` dealt it directly; null for statuses, enemies,
+charms and effects a charm fired) and `SourceCharm` (a charm that dealt it itself; its view flies from the charm's icon).
+
 ### Overkill
 
 The enemy's health can go below 0, so the killing blow and every hit after it count down past zero (e.g.
@@ -132,6 +136,7 @@ and `ChangeCountdownAction`), so statuses such as stun and charms can change it.
 | `ModifyBlockLost(combat, amount)` | Owner's listeners | Keep some block between turns |
 | `ModifyHealthLost(combat, damage, healthLost)` | Target's listeners | Cap the health a hit costs, after block (Damage Cap, Interrupt without overkill). Can only lower it. Skipped for hits on a dead enemy. Also runs for previews |
 | `ModifySwapsPerTurn(combat, swaps)` | Owner's listeners (the player) | Charms that give more swaps per turn. Read by `Combat.GetSwapsPerTurn` at each turn start |
+| `ModifyLaserCount(combat, count)` | Owner's listeners (the player) | Charms that make laser tiles fire more lasers. Read by `Combat.GetLaserCount` when a `LaserEffect` on a tile fires (not one a charm fires) and in its tooltip |
 | `OnDamageDealt`, `OnBlockChanged`, `OnHealed`, `OnStatusChanged`, `OnTurnStarted`, `OnTurnEnded`, `OnSwapEnded`, `OnCountdownChanged`, `OnIntentChanged`, `OnCombatantDied` | Every listener | Triggers. Check `Owner` |
 | `OnFightStarted(combat)` | Every listener (the player's first) | Once per fight, from `Encounter.Begin` (`StartFightAction`), after starting statuses, before the first intent |
 | `OnMatch(combat, MatchEvent)`, `OnTileDestroyed(combat, TileDestroyedEvent)` | Every listener (the player's first) | Board triggers, called by the `Board` through `Combat.NotifyMatch` / `NotifyTileDestroyed` as it logs those events. Not once the fight is over. See [Charms](Charms.md#hooks) |
@@ -250,6 +255,7 @@ either side's [damage preview](#damage-preview) just after the event (null for e
 | `CountdownChangedEvent` | `OldCountdown`, `NewCountdown` | Intent countdown ticked, delayed or set |
 | `IntentChangedEvent` | `OldIntent`, `Intent`, `Interrupted` | The enemy's intent was set (`SetIntentAction`) or interrupted (`InterruptIntentAction`). Listeners get `OnIntentChanged` |
 | `CharmTriggeredEvent` | `Charm`, `Data` | A charm called `Trigger` (`CharmTriggeredAction`). Changes nothing; `EncounterView` flashes the charm's icon when it is shown. See [Charms](Charms.md#flashing-the-icon) |
+| `CharmCounterChangedEvent` | `Charm`, `Data`, `Value` | A charm called `SetCounter` (`CharmCounterAction`). Changes nothing; `EncounterView` updates the count on the charm's icon when it is shown (`Value` null hides it). See [Charms](Charms.md#counters) |
 | `CombatantDiedEvent` | – | Health reached 0 |
 
 ## Views
@@ -301,6 +307,11 @@ either side's [damage preview](#damage-preview) just after the event (null for e
     health) logs no event, so sends none.
   - Exception: [Thorns](#core-statuses) damage flies from the Thorns owner to the attacker after the hit
     that set it off has landed, in the Thorns status's colour.
+  - Exception: a charm's own hit (`DamageInfo.SourceCharm` set) flies from the charm's icon in the charm bar to its
+    target, in `CharmDataSO.HitProjectile` (or the default) and `HitProjectileColour`, without an attack pose. It
+    launches as soon as every non-charm event ahead of it in the queue is ready (the hits that set it off have
+    landed), not waiting for earlier charm shots, and at least `CharmDataSO.HitInterval` seconds after that charm's
+    previous shot (`LaunchDueCharmShots`). It stays in the queue, so it still shows in order, once it lands.
   - With no style (or a style with no prefab), or for events played without an origin (enemy turns, poison
     ticks, debug actions), changes show instantly.
   - `CombatantView.hitPoint` is the prefab's portrait. Left empty, it is the view's pivot, which is at the

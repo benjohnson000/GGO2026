@@ -70,6 +70,9 @@ namespace ggo2026
         // behind them; only later events about the same combatant wait for them (see CanShow).
         private readonly List<QueuedEvent> detached = new List<QueuedEvent>();
 
+        // When each charm may next launch one of its hits (Time.time), for CharmDataSO.HitInterval.
+        private readonly Dictionary<CharmDataSO, float> nextCharmShot = new Dictionary<CharmDataSO, float>();
+
         // Swap results from AdvanceSwap waiting to play, and the coroutine playing them (null when idle). Intent actions
         // launch from it, after the wind-up and with a gap between them, so they can't go straight into the queue.
         private readonly Queue<IReadOnlyList<EncounterStep>> pendingSteps = new Queue<IReadOnlyList<EncounterStep>>();
@@ -94,6 +97,12 @@ namespace ggo2026
             // Set for hits that fly from their source as soon as everything before them has been shown (Thorns).
             public ProjectileStyleSO LaunchFromSource;
             public Color LaunchColour;
+
+            // Set for a charm's own hit, which flies from LaunchFromCharm's icon in CharmStyle. It stays in the queue
+            // and launches once every non-charm event before it is ready (see LaunchDueCharmShots).
+            public CharmDataSO LaunchFromCharm;
+            public ProjectileStyleSO CharmStyle;
+            public bool CharmLaunched;
         }
 
         // Built in Awake, from this component's own data only, so other objects can read it in their Start.
@@ -260,9 +269,9 @@ namespace ggo2026
             foreach (CombatEvent combatEvent in events)
             {
                 QueuedEvent queued = new QueuedEvent { Event = combatEvent, Ready = true };
-                if (TryDeferThorns(combatEvent, queued))
+                if (TryDeferFromSource(combatEvent, queued))
                 {
-                    // Launched from Flush once the hit that set it off has landed, with or without a tile.
+                    // Launched from Flush once the hit that set it off has landed, with or without a tile. Ready once it lands.
                     queued.Ready = false;
                 }
                 else if (origin.HasValue && FliesToTarget(combatEvent) && TryLaunch(combatEvent, origin.Value, tileColour, style, queued))
@@ -289,11 +298,30 @@ namespace ggo2026
 
         /// <summary>
         /// Thorns damage flies from the Thorns owner to the attacker, in the Thorns status's projectile (or the default)
-        /// and its bar colour, instead of from the tile. Returns false when it can't fly, so it shows instantly.
+        /// and its bar colour, instead of from the tile, once everything before it has been shown. A charm's own hit
+        /// (<see cref="DamageInfo.SourceCharm"/>) flies from the charm's icon in its <see cref="CharmDataSO.HitProjectile"/>
+        /// (or the default) and colour, once the hits before it have landed (see <see cref="LaunchDueCharmShots"/>).
+        /// Returns false when it can't fly, so it shows instantly.
         /// </summary>
-        private bool TryDeferThorns(CombatEvent combatEvent, QueuedEvent queued)
+        private bool TryDeferFromSource(CombatEvent combatEvent, QueuedEvent queued)
         {
-            if (!(combatEvent is DamageEvent damage) || damage.Damage.Kind != DamageKind.Thorns) return false;
+            if (!(combatEvent is DamageEvent damage)) return false;
+
+            CharmDataSO charm = damage.Damage.SourceCharm;
+            if (charm != null)
+            {
+                ProjectileStyleSO charmStyle = charm.HitProjectile != null ? charm.HitProjectile : defaultProjectile;
+                if (charmStyle == null || charmStyle.Prefab == null) return false;
+
+                queued.CharmStyle = charmStyle;
+                queued.LaunchColour = charm.HitProjectileColour;
+                queued.LaunchFromCharm = charm;
+                // Flies from the icon, so the player doesn't pose for it.
+                queued.AttackShown = true;
+                return true;
+            }
+
+            if (damage.Damage.Kind != DamageKind.Thorns) return false;
 
             StatusDataSO status = damage.Damage.SourceStatus;
             ProjectileStyleSO style = status is ThornsStatusSO thorns && thorns.Projectile != null ? thorns.Projectile : defaultProjectile;
@@ -347,28 +375,35 @@ namespace ggo2026
 
         /// <summary>
         /// Shows queued events from the front until one is still waiting. A Thorns hit at the front launches straight
-        /// away and leaves the queue, so the hits behind it keep landing while it flies.
+        /// away and leaves the queue, so the hits behind it keep landing while it flies. Charm shots whose turn has come
+        /// launch from here too.
         /// </summary>
         private void Flush()
         {
             while (true)
             {
                 ShowLandedThorns();
-                if (queue.Count == 0) break;
-
-                QueuedEvent front = queue.Peek();
-                if (front.LaunchFromSource != null)
+                if (queue.Count > 0)
                 {
-                    queue.Dequeue();
-                    LaunchThorns(front);
-                    // Look again: a projectile that lands at once has already been shown by a nested Flush.
-                    continue;
+                    QueuedEvent front = queue.Peek();
+                    if (front.LaunchFromSource != null)
+                    {
+                        queue.Dequeue();
+                        LaunchDetached(front);
+                        // Look again: a projectile that lands at once has already been shown by a nested Flush.
+                        continue;
+                    }
+                    if (front.Ready && !IsWaitingForThorns(front.Event))
+                    {
+                        queue.Dequeue();
+                        if (!front.AttackShown) ShowAttack(front.Event);
+                        Show(front.Event);
+                        continue;
+                    }
                 }
-                if (!front.Ready || IsWaitingForThorns(front.Event)) break;
 
-                queue.Dequeue();
-                if (!front.AttackShown) ShowAttack(front.Event);
-                Show(front.Event);
+                // Nothing more to show. Launch charm shots that may go; one that can't fly is ready now, so look again.
+                if (!LaunchDueCharmShots()) break;
             }
 
             if (!settlePending || queue.Count > 0 || detached.Count > 0 || playingSteps) return;
@@ -385,7 +420,7 @@ namespace ggo2026
         }
 
         /// <summary>Flies a Thorns hit from its owner to the attacker, outside the queue. It shows when it lands.</summary>
-        private void LaunchThorns(QueuedEvent queued)
+        private void LaunchDetached(QueuedEvent queued)
         {
             ProjectileStyleSO style = queued.LaunchFromSource;
             queued.LaunchFromSource = null;
@@ -400,6 +435,83 @@ namespace ggo2026
             {
                 queued.Ready = true;
             }
+        }
+
+        /// <summary>
+        /// Launches every charm shot still in the queue whose non-charm events before it are all ready, i.e. the hits
+        /// that set it off have landed. Earlier charm shots don't hold it back, so a burst flies together, spaced only by
+        /// the charm's <see cref="CharmDataSO.HitInterval"/>. Each still shows in queue order, when it lands. Returns
+        /// true if one couldn't fly and is ready to show now.
+        /// </summary>
+        private bool LaunchDueCharmShots()
+        {
+            List<QueuedEvent> due = null;
+            foreach (QueuedEvent queued in queue)
+            {
+                if (queued.CharmStyle != null)
+                {
+                    if (!queued.CharmLaunched) (due ??= new List<QueuedEvent>()).Add(queued);
+                    continue;
+                }
+                if (!queued.Ready) break;
+            }
+            if (due == null) return false;
+
+            // Launched after the scan: a projectile that lands at once flushes, which changes the queue. All are marked
+            // first so that nested flush doesn't launch the rest a second time.
+            foreach (QueuedEvent shot in due) shot.CharmLaunched = true;
+
+            bool showable = false;
+            foreach (QueuedEvent shot in due)
+            {
+                float delay = ReserveCharmShot(shot.LaunchFromCharm);
+                if (delay > 0f) StartCoroutine(LaunchCharmShotAfter(delay, shot));
+                else if (!LaunchCharmShot(shot)) showable = true;
+            }
+            return showable;
+        }
+
+        /// <summary>Flies a charm shot from the charm's icon. Returns false (and marks it ready) if it can't fly.</summary>
+        private bool LaunchCharmShot(QueuedEvent shot)
+        {
+            // TryLaunch's callback marks it ready and flushes, which shows it once it reaches the front.
+            Vector3? origin = GetCharmOrigin(shot.LaunchFromCharm, shot.Event.Target);
+            if (origin.HasValue && TryLaunch(shot.Event, origin.Value, shot.LaunchColour, shot.CharmStyle, shot)) return true;
+
+            shot.Ready = true;
+            return false;
+        }
+
+        private IEnumerator LaunchCharmShotAfter(float delay, QueuedEvent shot)
+        {
+            yield return new WaitForSeconds(delay);
+            if (!LaunchCharmShot(shot)) Flush();
+        }
+
+        /// <summary>
+        /// Books the next launch slot for <paramref name="charm"/>'s hits, at least <see cref="CharmDataSO.HitInterval"/>
+        /// after its last one. Returns the seconds to wait for it (0 to launch now).
+        /// </summary>
+        private float ReserveCharmShot(CharmDataSO charm)
+        {
+            float now = Time.time;
+            float launchAt = nextCharmShot.TryGetValue(charm, out float next) ? Mathf.Max(now, next) : now;
+            nextCharmShot[charm] = launchAt + charm.HitInterval;
+            return launchAt - now;
+        }
+
+        /// <summary>
+        /// Where a charm's hit launches: its icon in the charm bar (the UI canvas is world space), on the plane of the
+        /// combatant it hits. Without a charm bar, the player.
+        /// </summary>
+        private Vector3? GetCharmOrigin(CharmDataSO charm, Combatant target)
+        {
+            CombatantView targetView = ViewFor(target);
+            if (CharmBarView.TryGetIconPosition(charm, out Vector3 icon))
+            {
+                return targetView != null ? new Vector3(icon.x, icon.y, targetView.HitPoint.position.z) : icon;
+            }
+            return playerView != null ? playerView.HitPoint.position : (Vector3?)null;
         }
 
         /// <summary>Shows Thorns hits that have landed, in launch order.</summary>
@@ -440,6 +552,12 @@ namespace ggo2026
             {
                 PlayerCharms charms = PlayerCharms.instance;
                 if (charms != null) charms.ShowTriggered(triggered.Data);
+            }
+
+            if (combatEvent is CharmCounterChangedEvent counter)
+            {
+                PlayerCharms charms = PlayerCharms.instance;
+                if (charms != null) charms.ShowCounter(counter.Data, counter.Value);
             }
 
             if (combatEvent is CombatantDiedEvent died)

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hog
   m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
   displayName: Hog
-  maxHealth: 30
+  maxHealth: 500
   swapsPerTurn: 4
   startingStatuses: []
   poses:

@@ -15,8 +15,9 @@ namespace ggo2026
         [SerializeField] private string displayName;
         [SerializeField] private Sprite icon;
 
-        [Tooltip("Tints the icon (leave white for full-colour art). Without an icon, colours a placeholder square.")]
-        [SerializeField] private Color colour = Color.white;
+        [Tooltip("When the charm triggers, its icon in the charm bar pulses (and flashes, if the icon has a flash). " +
+                 "Turn off for charms that trigger very often.")]
+        [SerializeField] private bool pulseOnTrigger = true;
 
         [Tooltip("Shown in the charm's tooltip. TextMesh Pro rich text is allowed.")]
         [TextArea]
@@ -24,7 +25,21 @@ namespace ggo2026
 
         public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
         public Sprite Icon => icon;
-        public Color Colour => colour;
+
+        /// <summary>True if the charm bar pulses this charm's icon when it triggers (<see cref="Charm.Trigger"/>).</summary>
+        public bool PulseOnTrigger => pulseOnTrigger;
+
+        /// <summary>
+        /// The projectile this charm's own hits (<see cref="DamageInfo.SourceCharm"/>) fly in from its icon, or null for
+        /// the fight's default. Override to let the asset pick one (see <see cref="TileHitDamageCharmSO"/>).
+        /// </summary>
+        public virtual ProjectileStyleSO HitProjectile => null;
+
+        /// <summary>Tints <see cref="HitProjectile"/>, if its style allows tinting.</summary>
+        public virtual Color HitProjectileColour => Color.white;
+
+        /// <summary>Minimum seconds between launches of this charm's hits, so a burst of them flies one after another.</summary>
+        public virtual float HitInterval => 0f;
         public string Description => description;
 
         /// <summary>
@@ -49,7 +64,6 @@ namespace ggo2026
             card.Subtitle = "Charm";
             card.Body = description;
             card.Icon = icon;
-            card.IconColour = colour;
         }
     }
 }

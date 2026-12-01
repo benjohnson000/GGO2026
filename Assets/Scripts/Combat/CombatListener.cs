@@ -63,6 +63,12 @@ namespace ggo2026
         /// <summary>The owner (the player) gets <paramref name="swaps"/> swaps per turn. Returns how many to get, e.g. more for a charm.</summary>
         public virtual int ModifySwapsPerTurn(Combat combat, int swaps) => swaps;
 
+        /// <summary>
+        /// A laser tile the owner (the player) holds is firing <paramref name="count"/> lasers. Returns how many to fire,
+        /// e.g. more for a charm. Not run for lasers a charm fires. Also runs for tooltips, so no side effects.
+        /// </summary>
+        public virtual int ModifyLaserCount(Combat combat, int count) => count;
+
         public virtual void OnDamageDealt(Combat combat, DamageEvent damageEvent) { }
 
         public virtual void OnBlockChanged(Combat combat, BlockChangedEvent blockEvent) { }
