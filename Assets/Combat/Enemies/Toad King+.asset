@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19812434ab29fac40953d3c1eda46696, type: 3}
+  m_Name: Toad King+
+  m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
+  displayName: 
+  maxHealth: 5000
+  swapsPerTurn: 4
+  startingStatuses: []
+  poses:
+    idle: {fileID: 297823047, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attack: {fileID: 1508159023, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    hurt: {fileID: -25661496, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    defeated: {fileID: 1361972848, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attackDuration: 0.4
+    hurtDuration: 0.4
+  intents:
+  - label: Snooze
+    actions:
+    - action: {fileID: 11400000, guid: bd1cad38b3e9d7f4bb78bcec36645ab3, type: 2}
+      amount: 0
+      hits: 0
+      status: {fileID: 0}
+  - label: Body Slam
+    actions:
+    - action: {fileID: 11400000, guid: b9e29ced9d4b92b4288987003cdfdb07, type: 2}
+      amount: 180
+      hits: 1
+      status: {fileID: 0}
+    - action: {fileID: 11400000, guid: ebce6fbe9b9b87d4c94012201c4db889, type: 2}
+      amount: 60
+      hits: 1
+      status: {fileID: 0}
+  - label: Buff
+    actions:
+    - action: {fileID: 11400000, guid: ba7c575d20bc7304b8b3be1678da325e, type: 2}
+      amount: 5
+      hits: 1
+      status: {fileID: 11400000, guid: eb23c1cadf70de042b3c0672e2a2dff2, type: 2}
+    - action: {fileID: 11400000, guid: ba7c575d20bc7304b8b3be1678da325e, type: 2}
+      amount: 40
+      hits: 1
+      status: {fileID: 11400000, guid: e2550afd207842448af6d5bdee6d419b, type: 2}
+    - action: {fileID: 11400000, guid: ba7c575d20bc7304b8b3be1678da325e, type: 2}
+      amount: 10
+      hits: 1
+      status: {fileID: 11400000, guid: 36110eecb8829d843b78576cc5c09585, type: 2}
+  startupIntents:
+  - label: Snooze
+  - label: Buff
+  interruptIntents: []
+  randomIntents:
+  - intent:
+      label: Body Slam
+    weight: 0
+  rewards:
+  - rid: 6786465078062088285
+  references:
+    version: 2
+    RefIds:
+    - rid: 6786465078062088285
+      type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
+      data:
+        min: 500
+        max: 650
+        icon: {fileID: 0}

@@ -328,7 +328,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ggo2026::benjohnson.MusicManager
   dontDestroyOnLoad: 0
   musicSource: {fileID: 1461706914}
-  volume: 1
+  volume: 0.75
 --- !u!4 &1461706916
 Transform:
   m_ObjectHideFlags: 0

@@ -16,4 +16,4 @@ MonoBehaviour:
   icon: {fileID: 7039687508961782642, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
   pulseOnTrigger: 1
   description: 
-  amount: 15
+  amount: 20

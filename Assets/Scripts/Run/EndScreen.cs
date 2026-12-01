@@ -257,6 +257,8 @@ namespace ggo2026
             }
 
             run.StartNewGamePlus();
+            PlayerHealth health = PlayerHealth.instance;
+            if (health != null) health.ResetToFull();
             PlayerRunStats stats = PlayerRunStats.instance;
             if (stats != null) stats.Resume();
 

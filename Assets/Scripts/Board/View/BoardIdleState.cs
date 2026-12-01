@@ -25,6 +25,8 @@ namespace ggo2026
 
         public override void Update()
         {
+            // An autoplayed swap leaves this state, so there's no hint to tick.
+            if (view.UpdateAutoplay()) return;
             view.UpdateHint(Time.deltaTime);
         }
 

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Rhino Beetle
   m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
   displayName: Rhino Beetle
-  maxHealth: 110
+  maxHealth: 150
   swapsPerTurn: 4
   startingStatuses: []
   poses:
@@ -39,7 +39,7 @@ MonoBehaviour:
   - label: Armor
     actions:
     - action: {fileID: 11400000, guid: ba7c575d20bc7304b8b3be1678da325e, type: 2}
-      amount: 12
+      amount: 8
       hits: 1
       status: {fileID: 11400000, guid: e2550afd207842448af6d5bdee6d419b, type: 2}
   startupIntents:
@@ -61,6 +61,6 @@ MonoBehaviour:
     - rid: 6786465078062088270
       type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
       data:
-        min: 300
+        min: 250
         max: 350
         icon: {fileID: 0}

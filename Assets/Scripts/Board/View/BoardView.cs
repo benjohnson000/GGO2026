@@ -147,6 +147,7 @@ namespace ggo2026
                 input.PointerPressed -= OnPointerPressed;
                 input.PointerMoved -= OnPointerMoved;
                 input.PointerReleased -= OnPointerReleased;
+                input.AutoplayPressed -= OnAutoplayPressed;
             }
             subscribed = false;
         }
@@ -818,6 +819,7 @@ namespace ggo2026
             input.PointerPressed += OnPointerPressed;
             input.PointerMoved += OnPointerMoved;
             input.PointerReleased += OnPointerReleased;
+            input.AutoplayPressed += OnAutoplayPressed;
             subscribed = true;
         }
 
@@ -899,8 +901,48 @@ namespace ggo2026
             Vector2Int target = dragCell + direction;
             if (!Board.IsInBounds(target)) return;
 
+            Swap(dragCell, target);
+        }
+
+        /// <summary>True while autoplay is on: the board plays its recommended move every time it is ready for input.</summary>
+        public bool Autoplay { get; private set; }
+
+        /// <summary>The autoplay shortcut (Ctrl+K) turns autoplay on or off.</summary>
+        private void OnAutoplayPressed()
+        {
+            Autoplay = !Autoplay;
+        }
+
+        /// <summary>
+        /// Called every frame while idle. With <see cref="Autoplay"/> on, plays the recommended move, the one the swap hint
+        /// shows (<see cref="PickBiggestHint"/>): the hint on screen if there is one, otherwise one picked now.
+        /// Waits while input isn't accepted (a drag, a menu, the fight over). Returns true if it swapped.
+        /// </summary>
+        internal bool UpdateAutoplay()
+        {
+            if (!Autoplay || dragging || !CanAcceptInput()) return false;
+
+            SwapHint move = hint;
+            if (move == null)
+            {
+                Board.FindSwapHints(hintCandidates);
+                move = PickBiggestHint();
+                hintCandidates.Clear();
+            }
+            if (move == null) return false;
+
+            ClearHover();
+            // Hinted tiles go back to rest before the swap animates them.
+            ClearHint();
+            Swap(move.CellA, move.CellB);
+            return true;
+        }
+
+        /// <summary>Asks the board to swap two adjacent cells and plays the result, advancing the encounter if it was accepted.</summary>
+        private void Swap(Vector2Int a, Vector2Int b)
+        {
             TryConnectCoins();
-            List<BoardEvent> events = Board.TrySwap(dragCell, target);
+            List<BoardEvent> events = Board.TrySwap(a, b);
             // The swap has fully resolved, so the enemy's countdown ticks now (DESIGN.md › turn order).
             // Passives will fire between the two once they exist.
             if (encounter != null && IsAcceptedSwap(events)) pendingTurnEvents = encounter.AdvanceSwap();

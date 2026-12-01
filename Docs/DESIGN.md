@@ -179,7 +179,7 @@ The starting deck contains many tiles of each colour. These **plain tiles** have
   shows a victory or defeat card, stats from the run (which ones is configurable), and Main Menu / New Run buttons.
   The last win goes straight to the end screen, with no reward screen.
 - Decided: **New Game+.** After the first victory the New Run button becomes **New Game+**: the run carries on (deck,
-  charms, health, coins kept) against a second set of 5 encounters. There is no New Game++: the second victory ends the
+  charms, coins and max health kept; the player is fully healed) against a second set of 5 encounters. There is no New Game++: the second victory ends the
   run with a normal New Run button. The main menu has been cut for time; only New Run remains on the end screen.
 
 ### Health, block and statuses

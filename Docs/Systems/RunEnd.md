@@ -74,7 +74,8 @@ add it to the config's lines.
    the top bar. Both buttons are disabled once one is clicked.
 6. **New Game+:** if the run was won and `RunEncounters.CanStartNewGamePlus` (the first victory), `Show` sets the
    New Run button's label to `newGamePlusLabel` ("New Game+"; the label is `newRunLabel`, or the first TMP text
-   under the button). Clicking it calls `RunEncounters.StartNewGamePlus()` and `PlayerRunStats.Resume()` (counting
+   under the button). Clicking it calls `RunEncounters.StartNewGamePlus()`, `PlayerHealth.ResetToFull()` (full heal,
+   max health kept) and `PlayerRunStats.Resume()` (counting
    restarts; the clock skips the time spent on the end screen), slides the screen out and loads `newRunScene` with
    `SceneController.LoadEnvironment`, **without** reloading the UI scene, so the run carries on. The top bar comes
    back by itself when the Game scene shows. The second victory, or any loss, shows the normal New Run label.

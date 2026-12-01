@@ -16,4 +16,4 @@ MonoBehaviour:
   icon: {fileID: -4601363026476147018, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
   pulseOnTrigger: 1
   description: 
-  blockPerSwap: 6
+  blockPerSwap: 10

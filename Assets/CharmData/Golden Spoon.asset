@@ -16,4 +16,4 @@ MonoBehaviour:
   icon: {fileID: -1298565689094826051, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
   pulseOnTrigger: 1
   description: 
-  extraLasers: 1
+  extraLasers: 2

@@ -19,6 +19,53 @@ namespace benjohnson
         /// <summary>True while the music source is playing.</summary>
         public bool IsPlaying => musicSource.isPlaying;
 
+        /// <summary>True while music is muted. Muted music keeps playing silently, so playlists still advance.</summary>
+        public bool IsMuted => musicSource.mute;
+
+        private bool subscribed;
+
+        private void OnEnable()
+        {
+            TrySubscribe();
+        }
+
+        private void Start()
+        {
+            // InputManager may wake after this one; try again once every object has woken.
+            TrySubscribe();
+        }
+
+        private void OnDisable()
+        {
+            if (!subscribed) return;
+
+            if (InputManager.instance != null)
+            {
+                InputManager.instance.MutePressed -= ToggleMute;
+            }
+            subscribed = false;
+        }
+
+        private void TrySubscribe()
+        {
+            if (subscribed || InputManager.instance == null) return;
+
+            InputManager.instance.MutePressed += ToggleMute;
+            subscribed = true;
+        }
+
+        /// <summary>Mutes or unmutes the music without stopping it.</summary>
+        public void SetMuted(bool muted)
+        {
+            musicSource.mute = muted;
+        }
+
+        /// <summary>Flips the music between muted and unmuted. Bound to the M key via InputManager.</summary>
+        public void ToggleMute()
+        {
+            SetMuted(!IsMuted);
+        }
+
         public void PlayMusic(AudioClip clip, float volume = 1f, bool loop = true)
         {
             if (clip == null)

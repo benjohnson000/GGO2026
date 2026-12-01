@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Amphibian
   m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
   displayName: 
-  maxHealth: 80
+  maxHealth: 280
   swapsPerTurn: 4
   startingStatuses: []
   poses:
@@ -41,13 +41,17 @@ MonoBehaviour:
       hits: 0
       status: {fileID: 11400000, guid: 9af358971d8aba34c9bfd33072d2ddae, type: 2}
     - action: {fileID: 11400000, guid: ebce6fbe9b9b87d4c94012201c4db889, type: 2}
-      amount: 11
+      amount: 8
       hits: 0
       status: {fileID: 11400000, guid: 9af358971d8aba34c9bfd33072d2ddae, type: 2}
   - label: Attack
     actions:
     - action: {fileID: 11400000, guid: e75ca68cf80352343a58d780e211d068, type: 2}
       amount: 3
+      hits: 5
+      status: {fileID: 11400000, guid: 9af358971d8aba34c9bfd33072d2ddae, type: 2}
+    - action: {fileID: 11400000, guid: ebce6fbe9b9b87d4c94012201c4db889, type: 2}
+      amount: 8
       hits: 5
       status: {fileID: 11400000, guid: 9af358971d8aba34c9bfd33072d2ddae, type: 2}
   startupIntents:
@@ -69,6 +73,6 @@ MonoBehaviour:
     - rid: 6786465078062088274
       type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
       data:
-        min: 400
-        max: 450
+        min: 300
+        max: 350
         icon: {fileID: 0}

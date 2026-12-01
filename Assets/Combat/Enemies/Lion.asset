@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19812434ab29fac40953d3c1eda46696, type: 3}
+  m_Name: Lion
+  m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
+  displayName: 
+  maxHealth: 650
+  swapsPerTurn: 4
+  startingStatuses:
+  - status: {fileID: 11400000, guid: 25ad589d729b4184b85d93f4383e4f68, type: 2}
+    stacks: 240
+  poses:
+    idle: {fileID: 413343003, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attack: {fileID: -1869754992, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    hurt: {fileID: -723920207, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    defeated: {fileID: 89702936, guid: 85d53a32e6484684495ada46536491b8, type: 3}
+    attackDuration: 0.4
+    hurtDuration: 0.4
+  intents:
+  - label: Ritual
+    actions:
+    - action: {fileID: 11400000, guid: ba7c575d20bc7304b8b3be1678da325e, type: 2}
+      amount: 2
+      hits: 0
+      status: {fileID: 11400000, guid: 19c70e2b489fdeb418b23e90585d01b6, type: 2}
+    - action: {fileID: 11400000, guid: ebce6fbe9b9b87d4c94012201c4db889, type: 2}
+      amount: 60
+      hits: 0
+      status: {fileID: 11400000, guid: 19c70e2b489fdeb418b23e90585d01b6, type: 2}
+  - label: Attack
+    actions:
+    - action: {fileID: 11400000, guid: b9e29ced9d4b92b4288987003cdfdb07, type: 2}
+      amount: 5
+      hits: 9
+      status: {fileID: 11400000, guid: 19c70e2b489fdeb418b23e90585d01b6, type: 2}
+  - label: Snooze
+    actions:
+    - action: {fileID: 11400000, guid: bd1cad38b3e9d7f4bb78bcec36645ab3, type: 2}
+      amount: 5
+      hits: 8
+      status: {fileID: 11400000, guid: 19c70e2b489fdeb418b23e90585d01b6, type: 2}
+    - action: {fileID: 11400000, guid: ba7c575d20bc7304b8b3be1678da325e, type: 2}
+      amount: 5
+      hits: 8
+      status: {fileID: 11400000, guid: 11c56f08b839d3547a49ef2d82dd25c7, type: 2}
+  startupIntents:
+  - label: Ritual
+  - label: Attack
+  interruptIntents:
+  - label: Snooze
+  randomIntents:
+  - intent:
+      label: Attack
+    weight: 0
+  rewards:
+  - rid: 6786465078062088287
+  references:
+    version: 2
+    RefIds:
+    - rid: 6786465078062088287
+      type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
+      data:
+        min: 350
+        max: 450
+        icon: {fileID: 0}

@@ -37,7 +37,7 @@ MonoBehaviour:
   popPitchMax: 1.6
   lineBlastSound: {fileID: 0}
   explosionSound: {fileID: 11400000, guid: f2d83859ad782e843886ddaa50fb5c9b, type: 2}
-  hintDelay: 4
+  hintDelay: 3
   hintPulsePeriod: 1
   hintPulseScale: 0
   hintNudge: 0.2

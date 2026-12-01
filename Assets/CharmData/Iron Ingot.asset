@@ -16,4 +16,4 @@ MonoBehaviour:
   icon: {fileID: -3927095236005529458, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
   pulseOnTrigger: 1
   description: 
-  maxDamage: 5
+  maxDamage: 10

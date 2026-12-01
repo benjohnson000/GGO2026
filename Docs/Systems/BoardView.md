@@ -88,6 +88,17 @@ Like Candy Crush, a player who waits too long is shown a move. `BoardIdleState.U
 - The pulse sets `localScale` and `localPosition` directly, which is safe because no animation runs while
   idle.
 
+### Autoplay shortcut
+
+Ctrl+K (`InputManager.AutoplayPressed`) toggles `BoardView.Autoplay`. It starts off with each new `BoardView`
+(each fight). While it is on, `BoardIdleState.Update` calls `UpdateAutoplay` before the hint, which plays the
+recommended move as soon as the board is idle: the hint on screen if one is showing, otherwise a fresh
+`PickBiggestHint` over `Board.FindSwapHints`. It clears the hint and hover, then goes through the same `Swap`
+path as a drag (coins, `Board.TrySwap`, `EncounterView.AdvanceSwap`, `EncounterAdvanced`). So moves chain one
+after another, each waiting for the last one's cascades and the enemy's turn. It waits mid-drag, while
+`CanAcceptInput` is false (a menu open, the fight over) and when the board has no valid move. The player can
+still drag between moves.
+
 ## Event playback
 
 `PlayEvents` walks the list and groups consecutive events into beats:

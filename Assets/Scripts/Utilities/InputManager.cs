@@ -16,6 +16,8 @@ namespace benjohnson
         private InputAction pressAction;
         private InputAction pointAction;
         private InputAction backAction;
+        private InputAction autoplayAction;
+        private InputAction muteAction;
 
         /// <summary>Pointer went down at this screen position.</summary>
         public event Action<Vector2> PointerPressed;
@@ -29,6 +31,12 @@ namespace benjohnson
         /// <summary>Back was pressed (Escape, or the gamepad's east button). Closes the top menu, see MenuPanel.</summary>
         public event Action BackPressed;
 
+        /// <summary>The autoplay shortcut (Ctrl+K) was pressed. Toggles the board's autoplay, see BoardView.</summary>
+        public event Action AutoplayPressed;
+
+        /// <summary>The mute shortcut (M) was pressed. Toggles music mute, see MusicManager.</summary>
+        public event Action MutePressed;
+
         /// <summary>Current pointer position in screen pixels.</summary>
         public Vector2 PointerPosition => pointAction != null ? pointAction.ReadValue<Vector2>() : Vector2.zero;
 
@@ -41,6 +49,13 @@ namespace benjohnson
             pointAction = new InputAction("Point", InputActionType.Value, "<Pointer>/position");
             backAction = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
             backAction.AddBinding("<Gamepad>/buttonEast");
+
+            autoplayAction = new InputAction("Autoplay", InputActionType.Button);
+            autoplayAction.AddCompositeBinding("ButtonWithOneModifier")
+                .With("Modifier", "<Keyboard>/ctrl")
+                .With("Button", "<Keyboard>/k");
+
+            muteAction = new InputAction("Mute", InputActionType.Button, "<Keyboard>/m");
         }
 
         private void OnEnable()
@@ -51,9 +66,13 @@ namespace benjohnson
             pressAction.canceled += OnRelease;
             pointAction.performed += OnPoint;
             backAction.performed += OnBack;
+            autoplayAction.performed += OnAutoplay;
+            muteAction.performed += OnMute;
             pressAction.Enable();
             pointAction.Enable();
             backAction.Enable();
+            autoplayAction.Enable();
+            muteAction.Enable();
         }
 
         private void OnDisable()
@@ -64,9 +83,13 @@ namespace benjohnson
             pressAction.canceled -= OnRelease;
             pointAction.performed -= OnPoint;
             backAction.performed -= OnBack;
+            autoplayAction.performed -= OnAutoplay;
+            muteAction.performed -= OnMute;
             pressAction.Disable();
             pointAction.Disable();
             backAction.Disable();
+            autoplayAction.Disable();
+            muteAction.Disable();
         }
 
         protected override void OnDestroy()
@@ -75,6 +98,8 @@ namespace benjohnson
             pressAction?.Dispose();
             pointAction?.Dispose();
             backAction?.Dispose();
+            autoplayAction?.Dispose();
+            muteAction?.Dispose();
         }
 
         private void OnPress(InputAction.CallbackContext context)
@@ -90,6 +115,16 @@ namespace benjohnson
         private void OnBack(InputAction.CallbackContext context)
         {
             BackPressed?.Invoke();
+        }
+
+        private void OnAutoplay(InputAction.CallbackContext context)
+        {
+            AutoplayPressed?.Invoke();
+        }
+
+        private void OnMute(InputAction.CallbackContext context)
+        {
+            MutePressed?.Invoke();
         }
 
         private void OnPoint(InputAction.CallbackContext context)

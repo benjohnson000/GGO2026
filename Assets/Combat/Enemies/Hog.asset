@@ -55,6 +55,6 @@ MonoBehaviour:
     - rid: 7267738425314246733
       type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
       data:
-        min: 150
-        max: 200
+        min: 250
+        max: 300
         icon: {fileID: 0}

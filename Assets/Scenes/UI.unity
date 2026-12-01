@@ -1390,6 +1390,8 @@ MonoBehaviour:
   mainMenuScene: MainMenu
   newRunScene: Game
   transition: {fileID: 0}
+  newGamePlusLabel: New Game+
+  newRunLabel: {fileID: 0}
   topBar: {fileID: 250125702}
 --- !u!1 &482759969
 GameObject:
@@ -4404,6 +4406,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ggo2026::ggo2026.RunEncounters
   dontDestroyOnLoad: 0
   pool: {fileID: 11400000, guid: 5063381b82392834cb32f8bd207fe4ef, type: 2}
+  newGamePlusPool: {fileID: 11400000, guid: 543f28b8f48eddb42a60b33888d5e511, type: 2}
 --- !u!4 &1852035053
 Transform:
   m_ObjectHideFlags: 0

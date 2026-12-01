@@ -121,11 +121,14 @@ InputManager.instance.PointerPressed  += OnPressed;   // Action<Vector2> screen 
 InputManager.instance.PointerMoved    += OnMoved;
 InputManager.instance.PointerReleased += OnReleased;
 InputManager.instance.BackPressed     += OnBack;      // Escape or gamepad east button
+InputManager.instance.AutoplayPressed += OnAutoplay;  // Ctrl+K, toggles BoardView autoplay
+InputManager.instance.MutePressed     += OnMute;      // M, toggles MusicManager mute
 Vector2 pos = InputManager.instance.PointerPosition;
 ```
 
 - Actions are created in code (`<Pointer>/press`, `<Pointer>/position`, back on `<Keyboard>/escape` and
-  `<Gamepad>/buttonEast`), so mouse, touch and pen all work
+  `<Gamepad>/buttonEast`, autoplay on a `ButtonWithOneModifier` composite of `<Keyboard>/ctrl` +
+  `<Keyboard>/k`, mute on `<Keyboard>/m`), so mouse, touch and pen all work
   and no input asset needs wiring.
 - Always unsubscribe in `OnDisable`. Because the manager lives in another scene, subscribe again in
   `Start` if it was null in `OnEnable` (pattern in `BoardView.TrySubscribe`).
@@ -146,7 +149,12 @@ MusicManager.instance.PlayMusic(clip, 0.8f);  // loops; per-track volume × mast
 MusicManager.instance.PlayMusic(clip, 0.8f, loop: false); // plays once
 MusicManager.instance.SetMusicVolume(0.5f);
 // MusicManager.instance.CurrentClip / IsPlaying report the music source's state
+MusicManager.instance.ToggleMute();           // also bound to M; SetMuted(bool), IsMuted
 ```
+
+- **Mute.** `MusicManager` subscribes to `InputManager.MutePressed` (M key) and toggles `AudioSource.mute`.
+  Muted music keeps playing silently, so `IsPlaying` stays true and `MusicPlaylist` still advances.
+  Mute is separate from `Volume` and is not saved between sessions.
 
 ### MusicPlaylist
 

@@ -13,9 +13,11 @@ MonoBehaviour:
   m_Name: Automaton
   m_EditorClassIdentifier: ggo2026::ggo2026.EnemyDataSO
   displayName: 
-  maxHealth: 320
+  maxHealth: 400
   swapsPerTurn: 4
-  startingStatuses: []
+  startingStatuses:
+  - status: {fileID: 11400000, guid: 25ad589d729b4184b85d93f4383e4f68, type: 2}
+    stacks: 200
   poses:
     idle: {fileID: 579188688, guid: 85d53a32e6484684495ada46536491b8, type: 3}
     attack: {fileID: -1284697229, guid: 85d53a32e6484684495ada46536491b8, type: 3}
@@ -34,7 +36,7 @@ MonoBehaviour:
     actions:
     - action: {fileID: 11400000, guid: e75ca68cf80352343a58d780e211d068, type: 2}
       amount: 8
-      hits: 3
+      hits: 5
       status: {fileID: 11400000, guid: 351da2fae713d124da6e465085bd37f9, type: 2}
   - label: Frail
     actions:
@@ -42,9 +44,21 @@ MonoBehaviour:
       amount: 3
       hits: 3
       status: {fileID: 11400000, guid: b7ac87cec94450f479fd78b483d96d97, type: 2}
+    - action: {fileID: 11400000, guid: ebce6fbe9b9b87d4c94012201c4db889, type: 2}
+      amount: 15
+      hits: 3
+      status: {fileID: 11400000, guid: b7ac87cec94450f479fd78b483d96d97, type: 2}
+  - label: Snooze
+    actions:
+    - action: {fileID: 11400000, guid: bd1cad38b3e9d7f4bb78bcec36645ab3, type: 2}
+      amount: 3
+      hits: 3
+      status: {fileID: 11400000, guid: b7ac87cec94450f479fd78b483d96d97, type: 2}
   startupIntents:
   - label: Artifact
-  interruptIntents: []
+  interruptIntents:
+  - label: Snooze
+  - label: Snooze
   randomIntents:
   - intent:
       label: Attack
@@ -60,6 +74,6 @@ MonoBehaviour:
     - rid: 6786465078062088284
       type: {class: CoinRewardSource, ns: ggo2026, asm: ggo2026}
       data:
-        min: 350
+        min: 300
         max: 400
         icon: {fileID: 0}

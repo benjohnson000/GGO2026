@@ -16,5 +16,5 @@ MonoBehaviour:
   icon: {fileID: -2674412174866023204, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
   pulseOnTrigger: 1
   description: 
-  minTiles: 6
+  minTiles: 5
   bonusSwaps: 1

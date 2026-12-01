@@ -16,4 +16,4 @@ MonoBehaviour:
   icon: {fileID: 7608184687894181540, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
   pulseOnTrigger: 1
   description: 
-  multiplier: 2
+  multiplier: 3

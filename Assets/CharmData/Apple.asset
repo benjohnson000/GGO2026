@@ -16,4 +16,4 @@ MonoBehaviour:
   icon: {fileID: -1796280512981961978, guid: 427a706cb52d3a6429de161e58d65ac1, type: 3}
   pulseOnTrigger: 1
   description: 
-  heal: 8
+  heal: 15

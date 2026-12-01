@@ -16,5 +16,5 @@ MonoBehaviour:
   icon: {fileID: 8320652476780557925, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
   pulseOnTrigger: 1
   description: 
-  coinsPerInterest: 10
+  coinsPerInterest: 6
   coinProjectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}

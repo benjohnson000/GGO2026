@@ -16,6 +16,6 @@ MonoBehaviour:
   icon: {fileID: -2274060607216274580, guid: 50f9fdcb6713c5b4d9a861ad273ffd09, type: 3}
   pulseOnTrigger: 1
   description: 
-  damage: 8
+  damage: 30
   projectile: {fileID: 11400000, guid: eebe83eacfad8294bb41f0b72dafec7b, type: 2}
   projectileColour: {r: 1, g: 1, b: 1, a: 1}

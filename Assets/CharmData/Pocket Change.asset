@@ -17,5 +17,5 @@ MonoBehaviour:
   pulseOnTrigger: 1
   description: 
   tilesPerPayout: 6
-  coins: 1
+  coins: 2
   coinProjectile: {fileID: 11400000, guid: ae11fec07efc3e34b9a4d329a8e97da7, type: 2}

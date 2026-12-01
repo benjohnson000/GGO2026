@@ -156,7 +156,9 @@ charm's previous shot (later ones wait their turn). See [Combat › projectiles]
 3. Create the asset (**Create › GGO2026 › Charm › …**), give it a name, icon and description, and add it to
    `PlayerCharms`' **Starting Charms** to try it.
 
-Keep tuning on the asset. Override `CharmDataSO.BuildCard` to put live values in the tooltip text if needed. A plain
+Keep tuning on the asset. Every charm writes its own tooltip text from its fields: override `CharmDataSO.BuildCard`,
+call `base.BuildCard(card)`, and if `card.Body` is still empty (the asset has no description) set it from the fields.
+A description typed on the asset replaces the generated text, so leave it empty unless you need custom wording. A plain
 `CharmDataSO` (**Create › GGO2026 › Charm › Plain Charm**) does nothing; it suits placeholders.
 
 ## Sample charms (`Library/`)
@@ -199,7 +201,7 @@ Added later:
 | Max Health | Charm › Max Health | When gained, raises max health by `amount` and heals that much ([`PlayerHealth.ChangeMax`](Combat.md#player-health)); when lost, lowers it again. Copies add up. Takes effect from the next fight | `amount` 10 |
 | Debt Limit (IOU) | Charm › Debt Limit | While held, raises the purse's [`DebtLimit`](Coins.md#debt) by `debtLimit` (`OnGained`/`OnLost`; copies add up), so the shop sells down to minus that many coins. Later gains pay it off | `debtLimit` 50 |
 
-With no description on the asset, each of these writes its own tooltip text from its fields.
+With no description on the asset, every charm here (and in the table above) writes its own tooltip text from its fields.
 
 ## Charm bar
 

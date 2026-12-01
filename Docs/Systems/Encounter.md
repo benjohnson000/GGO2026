@@ -50,7 +50,7 @@ stays loaded) picks a random enemy from each level's group when it wakes, so the
   see [Run End](RunEnd.md). A new run reloads the UI scene, which re-rolls the enemies.
 - **New Game+:** after the first set is won (`CanStartNewGamePlus`), the end screen's New Game+ button calls
   `StartNewGamePlus()`, which sets `IsNewGamePlus`, picks a second set from `newGamePlusPool` (or `pool` if that is
-  empty) and goes back to encounter 0. Once `IsNewGamePlus` is set, `CanStartNewGamePlus` stays false, so the second
+  empty) and goes back to encounter 0. The end screen also fully heals the player. Once `IsNewGamePlus` is set, `CanStartNewGamePlus` stays false, so the second
   victory ends the run. `NewRun()` clears it.
 
 **Setup:** create an Encounter Pool asset and fill each level's `enemies`. In the UI scene, add `RunEncounters` to an

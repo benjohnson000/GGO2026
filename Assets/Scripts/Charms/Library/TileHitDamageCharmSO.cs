@@ -1,3 +1,4 @@
+using benjohnson;
 using UnityEngine;
 
 namespace ggo2026
@@ -31,5 +32,11 @@ namespace ggo2026
         public override float HitInterval => shotInterval;
 
         public override Charm CreateCharm() => new TileHitDamageCharm(this);
+
+        public override void BuildCard(TooltipCard card)
+        {
+            base.BuildCard(card);
+            if (string.IsNullOrEmpty(card.Body)) card.Body = $"Whenever a tile deals damage, deal {damage} more.";
+        }
     }
 }

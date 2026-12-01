@@ -13,18 +13,36 @@ MonoBehaviour:
   m_Name: Common
   m_EditorClassIdentifier: ggo2026::ggo2026.TileRewardPoolSO
   entries:
-  - tile: {fileID: 11400000, guid: 65eef48ba86d7c743b5c0569052e636d, type: 2}
-    count: 5
-    plainCount: 3
   - tile: {fileID: 11400000, guid: a3ff67bc06bb29440a238736cf2376b2, type: 2}
+    count: 8
+    plainCount: 6
+  - tile: {fileID: 11400000, guid: 016314288fb70e54fa8b0504ee995a09, type: 2}
+    count: 6
+    plainCount: 5
+  - tile: {fileID: 11400000, guid: dce94985f08fb5a40ae2e88d614471ec, type: 2}
     count: 5
+    plainCount: 4
+  - tile: {fileID: 11400000, guid: ca9209a155e7b2e4894e0d3f2244dcf1, type: 2}
+    count: 6
+    plainCount: 5
+  - tile: {fileID: 11400000, guid: 95466a1cdf497e94db066234dccf44f4, type: 2}
+    count: 8
+    plainCount: 6
+  - tile: {fileID: 11400000, guid: 9371ee9bdc9173d47949dc1c3ec852a8, type: 2}
+    count: 8
+    plainCount: 5
+  - tile: {fileID: 11400000, guid: bdb8e618b6a1f6a4da21e259297dede8, type: 2}
+    count: 5
+    plainCount: 4
+  - tile: {fileID: 11400000, guid: 65eef48ba86d7c743b5c0569052e636d, type: 2}
+    count: 10
+    plainCount: 7
+  - tile: {fileID: 11400000, guid: 3b648d2b252eb374dbf44dc969068d22, type: 2}
+    count: 4
     plainCount: 3
   - tile: {fileID: 11400000, guid: e134ff08dd88f4142b8190dc18191c5f, type: 2}
-    count: 5
-    plainCount: 3
-  - tile: {fileID: 11400000, guid: 95466a1cdf497e94db066234dccf44f4, type: 2}
-    count: 5
-    plainCount: 3
+    count: 8
+    plainCount: 6
   plainTiles:
   - {fileID: 11400000, guid: 40c494ca600736746a770d5aea7977e3, type: 2}
   - {fileID: 11400000, guid: b5c64e186998a0240bcaa39f9b498a1b, type: 2}

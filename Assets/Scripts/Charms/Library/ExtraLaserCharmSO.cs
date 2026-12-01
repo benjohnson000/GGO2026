@@ -1,3 +1,4 @@
+using benjohnson;
 using UnityEngine;
 
 namespace ggo2026
@@ -17,5 +18,11 @@ namespace ggo2026
         public int ExtraLasers => extraLasers;
 
         public override Charm CreateCharm() => new ExtraLaserCharm(this);
+
+        public override void BuildCard(TooltipCard card)
+        {
+            base.BuildCard(card);
+            if (string.IsNullOrEmpty(card.Body)) card.Body = $"Laser tiles fire {extraLasers} more {(extraLasers == 1 ? "laser" : "lasers")}.";
+        }
     }
 }

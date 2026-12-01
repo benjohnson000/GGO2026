@@ -19,4 +19,4 @@ MonoBehaviour:
   barColour: {r: 1, g: 1, b: 1, a: 1}
   description: 
   isDebuff: 0
-  projectile: {fileID: 11400000, guid: eebe83eacfad8294bb41f0b72dafec7b, type: 2}
+  projectile: {fileID: 11400000, guid: f0c124bdcde459b40895030e6e459418, type: 2}

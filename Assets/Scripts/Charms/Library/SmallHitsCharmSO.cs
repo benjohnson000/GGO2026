@@ -1,3 +1,4 @@
+using benjohnson;
 using UnityEngine;
 
 namespace ggo2026
@@ -16,5 +17,11 @@ namespace ggo2026
         public int MaxDamage => maxDamage;
 
         public override Charm CreateCharm() => new SmallHitsCharm(this);
+
+        public override void BuildCard(TooltipCard card)
+        {
+            base.BuildCard(card);
+            if (string.IsNullOrEmpty(card.Body)) card.Body = $"Whenever a hit would cost you {maxDamage} health or less, it costs 1 instead.";
+        }
     }
 }

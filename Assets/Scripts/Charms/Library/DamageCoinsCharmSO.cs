@@ -1,3 +1,4 @@
+using benjohnson;
 using UnityEngine;
 
 namespace ggo2026
@@ -16,5 +17,11 @@ namespace ggo2026
         public ProjectileStyleSO CoinProjectile => coinProjectile;
 
         public override Charm CreateCharm() => new DamageCoinsCharm(this);
+
+        public override void BuildCard(TooltipCard card)
+        {
+            base.BuildCard(card);
+            if (string.IsNullOrEmpty(card.Body)) card.Body = "Whenever you lose health to a hit, gain that many coins.";
+        }
     }
 }

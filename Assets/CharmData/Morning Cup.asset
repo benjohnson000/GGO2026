@@ -17,4 +17,4 @@ MonoBehaviour:
   pulseOnTrigger: 1
   description: 
   status: {fileID: 11400000, guid: 364730fad737f474b907295f7a37c880, type: 2}
-  stacks: 5
+  stacks: 6

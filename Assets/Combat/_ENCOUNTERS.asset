@@ -21,4 +21,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 33ade2c204b68914abf94f24b8aa0ac3, type: 2}
   - enemies:
     - {fileID: 11400000, guid: 4969c8a2c8866ef4f86e32f0ec4d319f, type: 2}
-  - enemies: []
+  - enemies:
+    - {fileID: 11400000, guid: 22358425c809e844ab28d59e00e1981d, type: 2}
+  - enemies:
+    - {fileID: 11400000, guid: 865ef31097464d34ea6f66d7c6b1eec2, type: 2}
