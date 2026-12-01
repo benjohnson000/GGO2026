@@ -7,7 +7,7 @@ are plain C# that resolve instantly and return an ordered list of events; views 
 |---|---|
 | `Combatant` | One side: `Health`, `MaxHealth`, `Block`, `IsDead`, `Statuses`. Holds state only. |
 | `Combat` | Owns both combatants, the action queue and non-status listeners. All changes go through it. |
-| `CombatAction` (`Actions/`) | A queued change: `DealDamageAction`, `GainBlockAction`, `HealAction`, `ApplyStatusAction`, `StartTurnAction`, `EndTurnAction`, `EndSwapAction`, `SetCountdownAction`, `ChangeCountdownAction`. |
+| `CombatAction` (`Actions/`) | A queued change: `DealDamageAction`, `GainBlockAction`, `HealAction`, `ApplyStatusAction`, `StartTurnAction`, `EndTurnAction`, `EndSwapAction`, `SetCountdownAction`, `ChangeCountdownAction`, `StartFightAction`, `NotifyMatchAction`, `NotifyTileDestroyedAction`. |
 | `CombatEvent` (`Events/`) | What happened. Carries the values after the change. |
 | `DamageInfo`, `DamageKind` | One hit going through the damage pipeline. |
 | `CombatListener` | Base for statuses, charms and affixes: modifier and trigger hooks. |
@@ -133,9 +133,14 @@ and `ChangeCountdownAction`), so statuses such as stun and charms can change it.
 | `ModifyHealthLost(combat, damage, healthLost)` | Target's listeners | Cap the health a hit costs, after block (Damage Cap, Interrupt without overkill). Can only lower it. Skipped for hits on a dead enemy. Also runs for previews |
 | `ModifySwapsPerTurn(combat, swaps)` | Owner's listeners (the player) | Charms that give more swaps per turn. Read by `Combat.GetSwapsPerTurn` at each turn start |
 | `OnDamageDealt`, `OnBlockChanged`, `OnHealed`, `OnStatusChanged`, `OnTurnStarted`, `OnTurnEnded`, `OnSwapEnded`, `OnCountdownChanged`, `OnIntentChanged`, `OnCombatantDied` | Every listener | Triggers. Check `Owner` |
+| `OnFightStarted(combat)` | Every listener (the player's first) | Once per fight, from `Encounter.Begin` (`StartFightAction`), after starting statuses, before the first intent |
+| `OnMatch(combat, MatchEvent)`, `OnTileDestroyed(combat, TileDestroyedEvent)` | Every listener (the player's first) | Board triggers, called by the `Board` through `Combat.NotifyMatch` / `NotifyTileDestroyed` as it logs those events. Not once the fight is over. See [Charms](Charms.md#hooks) |
 
 **Order:** listeners owned by the event's target come first, then the opponent's. Within one side,
 statuses come first (in the order they were applied), then other listeners (in the order they were added).
+
+Charms are listeners owned by the player, added by `EncounterView` at the start of each fight. See
+[Charms](Charms.md).
 
 Example charm, "whenever you take damage, apply 5 poison to the attacker":
 
@@ -244,6 +249,7 @@ either side's [damage preview](#damage-preview) just after the event (null for e
 | `TurnEndedEvent` | – | `EndTurn`, before turn-end triggers |
 | `CountdownChangedEvent` | `OldCountdown`, `NewCountdown` | Intent countdown ticked, delayed or set |
 | `IntentChangedEvent` | `OldIntent`, `Intent`, `Interrupted` | The enemy's intent was set (`SetIntentAction`) or interrupted (`InterruptIntentAction`). Listeners get `OnIntentChanged` |
+| `CharmTriggeredEvent` | `Charm`, `Data` | A charm called `Trigger` (`CharmTriggeredAction`). Changes nothing; `EncounterView` flashes the charm's icon when it is shown. See [Charms](Charms.md#flashing-the-icon) |
 | `CombatantDiedEvent` | – | Health reached 0 |
 
 ## Views
@@ -286,7 +292,8 @@ either side's [damage preview](#damage-preview) just after the event (null for e
   else `EncounterView.defaultProjectile`. The change is shown when it lands. The event's `Target` picks the side.
   - Flies: `DamageEvent`, `BlockChangedEvent`, `HealedEvent`, `StatusChangedEvent` (unless `IsReaction`), `CountdownChangedEvent`
     (see `EncounterView.FliesToTarget`). A new event type that should fly goes in that list.
-  - Doesn't fly: `CombatantDiedEvent`, `TurnStartedEvent`, `IntentChangedEvent`, reaction `StatusChangedEvent`s. They wait in the queue.
+  - Doesn't fly: `CombatantDiedEvent`, `TurnStartedEvent`, `IntentChangedEvent`, reaction `StatusChangedEvent`s,
+    `CharmTriggeredEvent` (which flashes the charm's icon when shown, through `PlayerCharms.ShowTriggered`). They wait in the queue.
   - Colour: the tile's shape colour, as drawn on the board (`ProjectileStyleSO.tintWithTileColour`, default on).
     The colour shows the tile; the style shows the effect.
   - One projectile per event, so a tile with two effects sends two, each in its own effect's style, and a

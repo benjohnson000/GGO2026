@@ -22,7 +22,7 @@ swaps left are combat state, so statuses and charms can change them.
 
 ```csharp
 Encounter encounter = new Encounter(combat, enemyData.CreateIntentSchedule(rng)); // null schedule: the enemy never acts
-List<CombatEvent> events = encounter.Begin();          // once: starting statuses, the first intent, the first turn's swaps
+List<CombatEvent> events = encounter.Begin();          // once: starting statuses, OnFightStarted (charms), the first intent, the first turn's swaps
 List<EncounterStep> steps = encounter.AdvanceSwap();   // after every accepted swap has fully resolved
 List<EncounterStep> steps = encounter.EndTurn();       // the player ends their turn early (End Turn button)
 EnemyIntent intent = encounter.CurrentIntent;
@@ -244,12 +244,14 @@ projectiles, so the new intent pops in after the hits land.
 
 ## Views
 
-- `EncounterView` builds the `Encounter` in `Awake` and calls `Begin()` in `Start`. It exposes
+- `EncounterView` builds the `Encounter` in `Awake` and, in `Start`, adds the run's [charms](Charms.md) to the fight
+  (`PlayerCharms.CreateCharms()`) and then calls `Begin()`. It exposes
   `AdvanceSwap()` and `IsOver` for `BoardView`. Its optional `victoryRoot`/`defeatRoot` are shown when a
-  `CombatantDiedEvent` plays. When the enemy dies it waits for the board's playback to finish (the next `Settle()`) and then
+  `CombatantDiedEvent` plays (with `MenuPanel.SetShown`, so they slide in if they have a `MenuPanel`). When the enemy dies it waits for the board's playback to finish (the next `Settle()`) and then
   `rewardDelay` (0.75 s), then opens the UI scene's
-  [`RewardScreen`](Rewards.md) with the enemy's rewards; Skip/Continue calls `Restart()`. `Restart()` reloads the
-  scene through `SceneController`; a button's OnClick can also call it.
+  [`RewardScreen`](Rewards.md) with the enemy's rewards; Skip/Continue loads `afterRewardsScene` (default
+  `Events`, must be in Build Settings) through `SceneController.LoadEnvironment`, or calls `Restart()` when it is
+  empty. `Restart()` reloads the fight's scene through `SceneController`; a button's OnClick can also call it.
 - `BoardView` calls `encounter.AdvanceSwap()` right after an accepted `TrySwap` and plays those steps with
   `EncounterView.Play(steps)` when the swap's animations finish and every projectile has landed
   (`EncounterView.IsPlaying`). It waits for the enemy turn to finish playing too, then calls
@@ -266,10 +268,18 @@ projectiles, so the new intent pops in after the hits land.
 - `EncounterView.EventShown` is raised for each event as it is shown (after its projectile, in order), for UI
   that should follow playback rather than live state.
 - **`TurnView`** (`Combat/View/`): the swaps-left counter and End Turn button. `countText` shows the enemy's
-  `IntentCountdown` through `format` (`{0}` is the number, `\n` a new line), updated from `EventShown`
-  `CountdownChangedEvent`s and punched (`punchBump`, `punchDuration`, `punchTarget`) when it changes.
+  `IntentCountdown` through `format` (`{0}` is the number, `\n` a new line), punched (`punchBump`,
+  `punchDuration`, `punchTarget`) when it changes. It ticks the moment a swap is made (or End Turn pressed),
+  from the first enemy `CountdownChangedEvent` in `BoardView.EncounterAdvanced`'s steps; other changes (the
+  reset at a turn's start) come from `EventShown`.
   `endTurnButton` is wired in code (leave its OnClick empty): it calls `BoardView.EndTurn()` and is interactable
   only while `BoardView.CanEndTurn` (board idle, fight on, no menu open), checked each frame.
+  `counterPanel` slides in at the start of the fight and out when a `CombatantDiedEvent` is shown.
+  `endTurnPanel` slides in at the start of each player turn (the fight's start, then each player
+  `TurnStartedEvent`), once `CanEndTurn` is true plus `endTurnShowDelay` seconds. It slides out as soon as the count
+  reaches 0, when the button is clicked, when the player's `TurnEndedEvent` is shown (last swap) or when a combatant dies. Both use
+  `MenuPanel.SetShown`, so give them a [`MenuPanel`](Utilities.md#menu-panels) with **Is Menu** off to slide.
+  Both panels must be children of the `TurnView` object, since hiding its own object would switch it off.
 - `BoardView.EndTurn()` gets `EncounterView.EndTurn()`'s steps and plays them like the enemy turn after a last
   swap, with input locked until they finish.
 - **Debug** (⋮ menu on `EncounterView`, Play mode): *Advance Swap* uses up a swap without swapping;
@@ -278,4 +288,5 @@ projectiles, so the new intent pops in after the hits land.
 ## Not built yet
 
 - The Stun status, enemy tiles, affixes, intent combos inside the random pool, and conditions (e.g. HP phases).
-- A next encounter after a win: the reward screen's Continue reloads the same fight.
+- A next encounter after a win: the reward screen's Continue goes to the Events scene, which doesn't lead to
+  another fight yet.

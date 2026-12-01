@@ -23,5 +23,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/UI.unity
     guid: 9bc673d166bf12f448cb4d5f84f8e657
+  - enabled: 1
+    path: Assets/Scenes/Events.unity
+    guid: 9f64cc3fb9b200c49917ee69299633df
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

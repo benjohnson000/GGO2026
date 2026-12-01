@@ -96,7 +96,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 128
+  m_PixelsPerUnitMultiplier: 1
 --- !u!114 &5606110900727104836
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -575,7 +575,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2547229103046584331, guid: 533beefc49aaffc47acd6c65669f6403, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 1.095
+      value: 1.0950012
       objectReference: {fileID: 0}
     - target: {fileID: 2547229103046584331, guid: 533beefc49aaffc47acd6c65669f6403, type: 3}
       propertyPath: m_AnchoredPosition.y

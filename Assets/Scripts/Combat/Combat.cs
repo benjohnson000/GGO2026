@@ -95,6 +95,24 @@ namespace ggo2026
         }
 
         /// <summary>
+        /// Called by the <see cref="Board"/> as it logs a match: fires <see cref="CombatListener.OnMatch"/> and resolves
+        /// what the listeners queue. Returns no events once the fight is over.
+        /// </summary>
+        public List<CombatEvent> NotifyMatch(MatchEvent matchEvent)
+        {
+            return Execute(new NotifyMatchAction(matchEvent));
+        }
+
+        /// <summary>
+        /// Called by the <see cref="Board"/> as it destroys a tile: fires <see cref="CombatListener.OnTileDestroyed"/> and
+        /// resolves what the listeners queue. Returns no events once the fight is over.
+        /// </summary>
+        public List<CombatEvent> NotifyTileDestroyed(TileDestroyedEvent destroyedEvent)
+        {
+            return Execute(new NotifyTileDestroyedAction(destroyedEvent));
+        }
+
+        /// <summary>
         /// Runs queued actions until none are left, including any that listeners queue along the way.
         /// Called during a resolve (by a listener), it returns an empty list and the outer resolve carries on.
         /// </summary>
@@ -333,6 +351,37 @@ namespace ggo2026
 
             // The player made the swap, so their listeners go first.
             foreach (CombatListener listener in GetListeners(Player)) listener.OnSwapEnded(this);
+        }
+
+        internal void ResolveStartFight()
+        {
+            if (IsOver) return;
+
+            foreach (CombatListener listener in GetListeners(Player)) listener.OnFightStarted(this);
+        }
+
+        // Board triggers stop with the fight, so nothing reacts to the victory finale clearing the board.
+        internal void ResolveMatch(MatchEvent matchEvent)
+        {
+            if (IsOver || matchEvent == null) return;
+
+            // The player made the match, so their listeners go first.
+            foreach (CombatListener listener in GetListeners(Player)) listener.OnMatch(this, matchEvent);
+        }
+
+        internal void ResolveTileDestroyed(TileDestroyedEvent destroyedEvent)
+        {
+            if (IsOver || destroyedEvent == null) return;
+
+            foreach (CombatListener listener in GetListeners(Player)) listener.OnTileDestroyed(this, destroyedEvent);
+        }
+
+        /// <summary>Logs that a charm did something, so its icon flashes as the event is shown.</summary>
+        internal void ResolveCharmTriggered(Charm charm)
+        {
+            if (charm == null || !IsInFight(charm.Owner)) return;
+
+            Log(new CharmTriggeredEvent(charm));
         }
 
         internal void ResolveCountdown(Combatant target, int newCountdown)

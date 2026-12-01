@@ -251,8 +251,8 @@ queues the action from `CreateAction(context)` and returns a plain `TileEffectAc
 | Event | Fields | Emitted when |
 |---|---|---|
 | `SwapEvent` | `TileA`, `TileB`, `CellA`, `CellB`, `Accepted` | Every legal swap attempt |
-| `MatchEvent` | `Group`, `Cascade` | A match group is found. Followed by its `TileDestroyedEvent`s |
-| `TileDestroyedEvent` | `Tile`, `Cell` | A tile is cleared and returned to the pool (combos and fillers are discarded) |
+| `MatchEvent` | `Group`, `Cascade`, `CombatEvents` | A match group is found. Followed by its `TileDestroyedEvent`s. `CombatEvents`: what listeners (charms) did in `OnMatch` |
+| `TileDestroyedEvent` | `Tile`, `Cell`, `Cause`, `CombatEvents` | A tile is cleared and returned to the pool (combos and fillers are discarded). `Cause`: the effect that destroyed it, or null. `CombatEvents`: what listeners did in `OnTileDestroyed` |
 | `TileEffectActivatedEvent` | `Effect`, `Tile`, `Cell`, `Targets`, `CombatEvents` | One effect of a destroyed tile fires (one event per effect that did something). Followed by the `TileDestroyedEvent`s it causes |
 | `FinaleTriggerEvent` | `Tile`, `Cell`, `Index` | The [victory finale](#victory-finale) is about to destroy this tile. Followed by its `TileDestroyedEvent` and everything it sets off |
 | `LineClearActivatedEvent` | + `Axis` | Subclass for `LineClearEffect` |
@@ -278,13 +278,17 @@ Swap(accepted) → Match(c0) → Destroyed×n [→ EffectActivated → Destroyed
 
 Tile effects reach combat through `Board.Combat` (see [Tile effects](#tile-effects)). Enemy intents tick
 once per accepted swap, after the board has resolved; `BoardView` calls the encounter (see
-[Encounter](Encounter.md)). Charms are not built yet, but the intended hook is the event list:
+[Encounter](Encounter.md)).
 
-- Iterate the returned `List<BoardEvent>` (or have the board raise them) and react to `MatchEvent`
-  (every tile in `Group.Tiles` triggers its effect), `TileDestroyedEvent`, cascade index, and
-  `SwapCount` changes (turn counter for enemy countdowns).
-- Keep that logic in plain C# next to the board, not in `BoardView`, so it does not depend on
-  animation timing.
+[Charms](Charms.md) (and any other `CombatListener`) react to the board through `Combat`:
+
+- As it logs each `MatchEvent`, the board calls `Combat.NotifyMatch(matchEvent)` (`OnMatch`) and stores what
+  resolved in `MatchEvent.CombatEvents`.
+- As it destroys each tile (after logging its `TileDestroyedEvent` and before its effects fire), it calls
+  `Combat.NotifyTileDestroyed(destroyedEvent)` (`OnTileDestroyed`) and stores the result in
+  `TileDestroyedEvent.CombatEvents`.
+- Both do nothing once the fight is over, so the victory finale sets off no reactions. `BoardView` plays the results
+  from the tiles once they have popped.
 - Effect order and how effects interact with cascades are **open design questions** — check
   [DESIGN.md](../DESIGN.md#open-questions) and ask before deciding.
 

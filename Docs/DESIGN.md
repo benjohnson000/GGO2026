@@ -268,6 +268,12 @@ Enemy powers (mostly on enemies, adapted to match-3):
 - **Trade-offs for strong charms.** Boss charms may be powerful with a cost attached.
 - **Give the deck direction.** A charm should push the player toward collecting certain tiles or colours.
 
+### Earning charms
+
+- Decided: charms are earned from several sources: enemy rewards, shops, treasure events, and possibly others.
+  Shops and treasure events are not built yet.
+- Still open: whether there is a charm limit, and whether the same charm can be held twice (the code allows it for now).
+
 ### Example charms
 
 - Matching your least common colour deals +2 damage.
@@ -312,7 +318,7 @@ Enemy powers (mostly on enemies, adapted to match-3):
 - Enemy tiles: does black match with other black tiles? Are enemy tiles removed from the pool when the encounter ends?
 - What boss phases change, given that board-shifting enemy actions are out of scope.
 - Enemy roster and affix list for the jam.
-- How charms are earned (encounter rewards, shop, elites, bosses) and whether there is a charm limit.
+- Whether there is a charm limit, and whether duplicate charms are allowed. (How charms are earned is decided; see Earning charms.)
 - What effects does the reward screen offer, and how does the player remove tiles?
 - Effect trigger order within a match and how cascades interact with match effects. (The order along a line clear is decided; see Combo tiles.) (Passive timing is decided; see Match and passive effects.)
 - Player-facing name for match effects: "Activated" or "Match". "Match effect" is used in this doc for now.

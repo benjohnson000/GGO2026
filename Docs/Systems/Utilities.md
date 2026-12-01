@@ -9,10 +9,10 @@ from here.** Use these before writing new infrastructure.
 | [State machine](#state-machine) | `StateMachine/` | Behaviour modes on a MonoBehaviour |
 | [Scenes](#scene-loading) | `SceneController.cs`, `PersistenceCheck.cs` | Loading utility and environment scenes |
 | [Transitions](#transitions) | `Transitions/` | Screen fades/wipes during scene changes |
-| [Input](#input) | `InputManager.cs` | Pointer press / move / release events |
+| [Input](#input) | `InputManager.cs` | Pointer press / move / release and back (Escape) events |
 | [Audio](#audio) | `Sound/` | One-shot SFX and looping music |
 | [Save/load](#saveload) | `SaveLoad/SaveLoadSystem.cs` | JSON files in `persistentDataPath` |
-| [Menu panels](#menu-panels) | `MenuPanel.cs` | UI panels that slide up into view and back down to hide |
+| [Menu panels](#menu-panels) | `MenuPanel.cs` | UI panels that slide in from a chosen canvas edge and back out to hide |
 | [Tooltips](Tooltips.md) | `Tooltips/` | Hover tooltips made of cards; see its own doc |
 | [Misc](#misc) | `Utilities.cs`, `CanvasCameraAssigner.cs`, `MatchWorldCanvasToCamera.cs`, `DisableOnStart.cs`, `RendererTint.cs`, `PixelOutline.cs`, `GraphicFlash.cs`, `ScrollingSprite.cs`, `Bob.cs` | Small helpers |
 
@@ -73,8 +73,9 @@ public class DoorClosedState : BaseState<EDoorState>
 - **Utility scenes** — loaded additively and kept: `LoadUtility(name)`, `UnloadUtility(name)`.
   The inspector list `startupUtilityScenes` is loaded on `Start`.
 - **Environment scene** — exactly one at a time, swapped behind a transition:
-  `LoadEnvironment(name, transitionInfo = null)`. Ignored while a transition is running.
-  `startupEnvironmentScene` is loaded on `Start`.
+  `LoadEnvironment(name, transitionInfo = null, startClosed = false)`. Ignored while a transition is running.
+  `startClosed` skips the close animation (the close behaviour runs with duration 0, so it snaps to
+  covered) and only plays the open. `startupEnvironmentScene` is loaded on `Start` with `startClosed: true`.
 
 Always change gameplay scenes through `LoadEnvironment`, never `SceneManager` directly. Scenes must be
 in Build Settings.
@@ -112,10 +113,12 @@ SceneController.LoadEnvironment
 InputManager.instance.PointerPressed  += OnPressed;   // Action<Vector2> screen pixels
 InputManager.instance.PointerMoved    += OnMoved;
 InputManager.instance.PointerReleased += OnReleased;
+InputManager.instance.BackPressed     += OnBack;      // Escape or gamepad east button
 Vector2 pos = InputManager.instance.PointerPosition;
 ```
 
-- Actions are created in code (`<Pointer>/press`, `<Pointer>/position`), so mouse, touch and pen all work
+- Actions are created in code (`<Pointer>/press`, `<Pointer>/position`, back on `<Keyboard>/escape` and
+  `<Gamepad>/buttonEast`), so mouse, touch and pen all work
   and no input asset needs wiring.
 - Always unsubscribe in `OnDisable`. Because the manager lives in another scene, subscribe again in
   `Start` if it was null in `OnEnable` (pattern in `BoardView.TrySubscribe`).
@@ -189,24 +192,49 @@ SaveLoadSystem.Exists("run"); SaveLoadSystem.Delete("run");
 rests when shown.
 
 ```csharp
-panel.Show();                    // activates, slides up from below the canvas
-panel.Hide(() => ClearRows());   // slides down, deactivates, then calls back
+panel.Show();                    // activates, slides in from past the Slide From edge
+panel.Hide(() => ClearRows());   // slides back out, deactivates, then calls back
 MenuPanel.SetShown(go, false, onHidden); // animated if go has a MenuPanel, else SetActive
 MenuPanel.GetShown(go);                  // IsShown, else activeSelf
 ```
 
-- The hidden position is worked out on every show and hide: the panel's top edge goes `extraDistance` below
-  the bottom of the root canvas, so it stays correct when the canvas resizes.
+- `slideFrom` (`Bottom` by default, or `Top`, `Left`, `Right`; also the `SlideFrom` property) picks the canvas
+  edge it slides in from and back out to.
+- The hidden position is worked out on every show and hide: the whole panel goes `extraDistance` past the
+  `slideFrom` edge of the root canvas, so it stays correct when the canvas resizes.
 - `duration` (0.35 s), `showCurve` (ease out), `hideCurve` (ease in), `useUnscaledTime` (on).
 - Clicks are blocked (`CanvasGroup.blocksRaycasts`) while it moves. `interactable` is left alone so buttons
   don't flash their disabled tint.
+- Only the topmost panel takes clicks. Shown panels are kept in the order they were shown; every panel but
+  the last has `blocksRaycasts` off until the ones above it start hiding (`IsTopmost`). E.g. the deck menu
+  opened over the reward list makes the list's rows and Skip button unclickable until the deck closes.
+- `hidesPanelsBelow` (off by default; on for the deck menu): when the panel shows, every other shown panel
+  slides out, and when it starts hiding they slide back in, in their old order. While hidden this way a panel
+  is `IsCovered`: `IsShown` is false but `GetShown` stays true, since its screen is still logically open. Other
+  code calling `Show` or `Hide` on a covered panel takes it over, so it isn't brought back later. Only panels
+  shown when it opens are covered (one shown on top of it afterwards stays), and activating it with
+  `SetActive` covers nothing. Covered panels' `Shown` / `Hidden` events fire as they slide.
+- `closeButton` (optional): the menu's close button. While the panel is the top one (`IsTopmost`), resting and
+  the button can be clicked, back (`InputManager.BackPressed`, i.e. Escape) presses it with `onClick.Invoke()`,
+  so whatever the button does (e.g. `DeckScreen.Close`) runs as if clicked. Back only ever reaches the top
+  panel: if it has no close button, back does nothing, so it never skips a screen or closes a menu underneath.
+  One press closes at most one menu. Leave it empty on screens back shouldn't close, e.g. the reward list,
+  whose button skips the rewards. Also settable in code (`CloseButton`).
+- `closeButtonHides` (on): clicking the close button also hides the panel, so a simple popup needs no script.
+  It skips the hide if a script on the same button already hid it. Turn it off if the button doesn't always
+  close the menu.
+- Back needs the `InputManager` to exist when the panel shows (it subscribes in `OnEnable`).
+- Use a `MenuPanel` on every popup screen, so they all stack, slide and block input the same way.
 - `Show` during a hide slides back from where it is and drops the hide's callback; `Show` on a shown panel
-  does nothing. `HideImmediate` skips the slide. `Shown` / `Hidden` events fire when a slide finishes.
+  only brings it to the top. `HideImmediate` skips the slide. `Shown` / `Hidden` events fire when a slide finishes.
 - Deactivating the object from outside stops the slide and drops the pending callback.
 - Callers use `SetShown` / `GetShown` so a panel works with or without a `MenuPanel` on it.
 - `blocksGameInput` (on by default): while the panel is active, the static `MenuPanel.IsInputBlocked` is true.
   Gameplay input checks it (`BoardView` ignores the pointer), so nothing happens behind an open menu. A panel
   left active in the scene with no script to hide it blocks the board until it is closed.
+- `isMenu` (on by default): untick it for HUD pieces that only need the slide (e.g. the swap counter and End
+  Turn button). They then don't block game input, join the stack, get hidden by **Hides Panels Below** or answer
+  back, and take clicks whenever they aren't sliding.
 
 ## Misc
 

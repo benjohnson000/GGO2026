@@ -15,6 +15,7 @@ For what the game *is*, see [DESIGN.md](DESIGN.md). For coding conventions, see
 | `Assets/Scripts/Combat/` | `ggo2026` | `Combat`, `Combatant`, actions, events, listeners, statuses, `CombatantView`, `EncounterView` | [Combat](Systems/Combat.md) |
 | `Assets/Scripts/Encounter/` | `ggo2026` | `Encounter` turn flow, `EnemyDataSO`, `EnemyIntent`; `IntentActionEntry`; `Intents/` for the `IntentActionSO` action assets | [Encounter](Systems/Encounter.md) |
 | `Assets/Scripts/Deck/` | `ggo2026` | `Deck` (the run's deck), `PlayerDeck` (owner, UI scene), `DeckScreen` (deck menu) | [Tiles and Deck](Systems/TilesAndDeck.md#run-deck) |
+| `Assets/Scripts/Charms/` | `ggo2026` | `CharmDataSO`, `Charm`, `PlayerCharms` (owner, UI scene), `CharmBarView`, `CharmIconView`; `Library/` for the charms | [Charms](Systems/Charms.md) |
 | `Assets/Scripts/Coins/` | `ggo2026` | `CoinPurse` (rules), `CoinsView` (top bar counter, flying coins) | [Coins](Systems/Coins.md) |
 | `Assets/Scripts/Rewards/` | `ggo2026` | `Reward` and subclasses, `RewardSource` and subclasses, `RewardScreen`, `RewardListItemView`, `RewardListSO` (global rewards), `TileRewardPoolSO`, `TileChoiceScreen`, `TileRewardItemView` | [Rewards](Systems/Rewards.md) |
 | `Assets/Scripts/Ambient/` | `ggo2026` | Background life: `Bird`, `BirdSpawner`, `BirdFlock` (charm hooks) | [Ambient Birds](Systems/AmbientBirds.md) |
@@ -62,8 +63,8 @@ Startup sequence:
 
 1. `PersistentScene` loads. `SceneController.Start` additively loads each **utility scene** in its
    `startupUtilityScenes` list (`Camera`, `GameUtilities`).
-2. It then calls `LoadEnvironment("Game")`, which runs the default transition: curtains close â†’
-   previous environment unloads â†’ new one loads â†’ curtains open.
+2. It then calls `LoadEnvironment("Game", startClosed: true)`: the screen starts covered (the close
+   animation is skipped), `Game` loads, then the curtains open.
 3. In `Game`, `BoardView.Start` builds the pool and board and plays the initial fill.
 
 Notes:
@@ -118,13 +119,16 @@ Built:
 - Tooltips: hover a status icon, a tile (on the board, on tile choice cards, in the deck screen) or the enemy's
   intent. Tile and intent text is generated from their effects, with live numbers in a fight, and applied statuses
   get their own keyword card. See [Tooltips](Systems/Tooltips.md).
+- Charms: run charms owned by `PlayerCharms` in the UI scene, added to each fight as player listeners, with board
+  triggers (match, tile destroyed), a fight-start trigger, a charm bar whose icons pulse when a charm triggers, and
+  three sample charms. See [Charms](Systems/Charms.md).
 - Infrastructure: scene loading, transitions, input, audio managers, save/load.
 
 Not built yet (see [DESIGN.md â€º Open Questions](DESIGN.md#open-questions) before starting any of these):
 
 - Passive tile effects. Combat effects fire on destruction like board effects for now; whether that is the final trigger rule is an open question.
 - Stun and other statuses beyond Poison, enemy tiles, affixes.
-- Charms and charm rewards.
+- Charm rewards, shops and treasure events.
 - Run state beyond the deck and coins (both live in the UI scene for now; no run reset on defeat), map.
 - Audio is coded but `SFXManager` / `MusicManager` are not placed in any scene.
 - Save data structures (the `SaveLoadSystem` is ready but unused).

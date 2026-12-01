@@ -39,7 +39,8 @@ namespace ggo2026
         }
 
         /// <summary>
-        /// Applies both sides' starting statuses (player first), picks the enemy's first intent and starts counting the
+        /// Applies both sides' starting statuses (player first), fires fight-start triggers
+        /// (<see cref="CombatListener.OnFightStarted"/>), picks the enemy's first intent and starts counting the
         /// player's first turn. Call once, before the first swap.
         /// </summary>
         public List<CombatEvent> Begin()
@@ -47,6 +48,10 @@ namespace ggo2026
             List<CombatEvent> events = new List<CombatEvent>();
             ApplyStartingStatuses(Player, events);
             ApplyStartingStatuses(Enemy, events);
+            if (IsOver) return events;
+
+            // Charms' fight-start triggers, once both sides are set up.
+            events.AddRange(Combat.Execute(new StartFightAction()));
             if (IsOver) return events;
 
             if (schedule.IsEmpty) Debug.LogWarning($"Encounter: {Enemy.DisplayName} has no intents, so it never acts.");

@@ -2,20 +2,41 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace benjohnson
 {
     /// <summary>
-    /// A UI panel that slides up from below the bottom of its canvas to show and back down to hide. Put it on the
+    /// A UI panel that slides in from past one edge of its canvas to show (from below by default, see
+    /// <see cref="SlideFrom"/>) and back out the same way to hide. Put it on the
     /// panel object that is shown and hidden; it activates the object on <see cref="Show"/> and deactivates it once
     /// <see cref="Hide"/> has finished. Where it rests when shown is wherever the panel sits in the editor.
     /// Clicks are blocked (via the <see cref="CanvasGroup"/>) while it moves.
+    /// <para>Only the most recently shown panel takes clicks: panels opened earlier and still shown stop blocking
+    /// raycasts until the ones above them are hidden, so a menu opened over another is the only one interactable.
+    /// A panel with Hides Panels Below goes further: it hides the panels already shown while it is open and shows
+    /// them again when it hides.</para>
+    /// <para>An optional Close Button is also pressed by back (Escape) while this is the top panel. Back never
+    /// reaches a panel below the top one, and does nothing when the top panel has no Close Button.</para>
+    /// <para>With Is Menu off the panel is a HUD piece: it only slides, and none of the menu rules above apply.</para>
     /// <para>Code that may or may not have a MenuPanel on its object can use <see cref="SetShown"/> and
     /// <see cref="GetShown"/>, which fall back to SetActive.</para>
     /// </summary>
     [RequireComponent(typeof(RectTransform), typeof(CanvasGroup))]
     public class MenuPanel : MonoBehaviour
     {
+        /// <summary>The canvas edge a panel slides in from and back out to.</summary>
+        public enum Edge
+        {
+            Bottom,
+            Top,
+            Left,
+            Right,
+        }
+
+        [Tooltip("The canvas edge the panel slides in from and back out to.")]
+        [SerializeField] private Edge slideFrom = Edge.Bottom;
+
         [Min(0f)]
         [Tooltip("Seconds to slide in or out. 0 shows and hides instantly.")]
         [SerializeField] private float duration = 0.35f;
@@ -27,24 +48,55 @@ namespace benjohnson
         [SerializeField] private AnimationCurve hideCurve = new AnimationCurve(new Keyframe(0f, 0f, 0f, 0f), new Keyframe(1f, 1f, 2f, 0f));
 
         [Min(0f)]
-        [Tooltip("How far past the bottom of the canvas the panel's top edge goes when hidden, in the parent's units. Raise it if shadows or outlines peek in.")]
+        [Tooltip("How far past the canvas edge the panel's far side goes when hidden, in the parent's units. Raise it if shadows or outlines peek in.")]
         [SerializeField] private float extraDistance = 0.5f;
 
         [Tooltip("Animate with unscaled time, so it still moves while the game is paused.")]
         [SerializeField] private bool useUnscaledTime = true;
 
-        [Tooltip("While this panel is active, IsInputBlocked is true, so gameplay input (e.g. board swaps) can ignore the pointer.")]
+        [Tooltip("Off for HUD pieces that slide in and out but aren't menus (e.g. the swap counter): they don't block game input, stack with menus, get hidden by Hides Panels Below or answer back, and take clicks whenever they're not sliding.")]
+        [SerializeField] private bool isMenu = true;
+
+        [Tooltip("While this panel is active, IsInputBlocked is true, so gameplay input (e.g. board swaps) can ignore the pointer. Ignored when Is Menu is off.")]
         [SerializeField] private bool blocksGameInput = true;
+
+        [Tooltip("Optional. The menu's close button. Back (Escape) presses it while this is the top panel. Leave empty on screens back shouldn't close, e.g. ones whose only way out skips something.")]
+        [SerializeField] private Button closeButton;
+
+        [Tooltip("Hide this panel when the Close Button is clicked. Turn off if a script already closes the menu from that button and needs to do more than hide it.")]
+        [SerializeField] private bool closeButtonHides = true;
+
+        [Tooltip("Hide the panels already shown when this one shows, and show them again when it hides, e.g. on the deck menu so it replaces the reward screen while open.")]
+        [SerializeField] private bool hidesPanelsBelow;
 
         private static readonly Vector3[] Corners = new Vector3[4];
         private static readonly HashSet<MenuPanel> Blocking = new HashSet<MenuPanel>();
+
+        // Shown panels in the order they were shown; only the last one takes clicks.
+        private static readonly List<MenuPanel> Stack = new List<MenuPanel>();
+
+        // Covered panels aren't shown again while the game shuts down.
+        private static bool quitting;
+
+        // The frame back last closed a menu, so one press can't close the panel that comes up underneath as well.
+        private static int lastBackFrame = -1;
 
         /// <summary>True while any active panel with Blocks Game Input is open (including while it slides). Gameplay input should check it.</summary>
         public static bool IsInputBlocked => Blocking.Count > 0;
 
         // Static state survives entering Play mode when domain reload is off.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => Blocking.Clear();
+        private static void ResetStatics()
+        {
+            Blocking.Clear();
+            Stack.Clear();
+            quitting = false;
+            lastBackFrame = -1;
+            Application.quitting -= OnQuitting;
+            Application.quitting += OnQuitting;
+        }
+
+        private static void OnQuitting() => quitting = true;
 
         private RectTransform rect;
         private CanvasGroup group;
@@ -53,10 +105,41 @@ namespace benjohnson
         private Coroutine slide;
         private Action pendingHidden;
 
-        /// <summary>True from <see cref="Show"/> until <see cref="Hide"/>, including while sliding in.</summary>
+        // Panels this one hid on showing (Hides Panels Below), shown again when it hides; and the panel hiding this one.
+        private readonly List<MenuPanel> covered = new List<MenuPanel>();
+        private MenuPanel coveredBy;
+        private InputManager subscribedInput;
+
+        /// <summary>True from <see cref="Show"/> until <see cref="Hide"/>, including while sliding in. False while covered.</summary>
         public bool IsShown { get; private set; }
 
+        /// <summary>True while hidden by a panel with Hides Panels Below, which will show this one again when it hides.</summary>
+        public bool IsCovered => coveredBy != null;
+
         public bool IsAnimating => slide != null;
+
+        /// <summary>The canvas edge the panel slides in from and back out to. A change takes effect from the next show or hide.</summary>
+        public Edge SlideFrom
+        {
+            get => slideFrom;
+            set => slideFrom = value;
+        }
+
+        /// <summary>The menu's close button, pressed by back while this is the top panel. May be null.</summary>
+        public Button CloseButton
+        {
+            get => closeButton;
+            set
+            {
+                if (closeButton == value) return;
+                if (isActiveAndEnabled && closeButton != null) closeButton.onClick.RemoveListener(OnCloseClicked);
+                closeButton = value;
+                if (isActiveAndEnabled && closeButton != null) closeButton.onClick.AddListener(OnCloseClicked);
+            }
+        }
+
+        /// <summary>True while this is the most recently shown panel still shown, the only one that takes clicks.</summary>
+        public bool IsTopmost => Stack.Count > 0 && Stack[Stack.Count - 1] == this;
 
         /// <summary>Raised once the panel has finished sliding in.</summary>
         public event Action Shown;
@@ -73,13 +156,24 @@ namespace benjohnson
         {
             // Also covers being activated directly with SetActive, which shows it without a slide.
             IsShown = true;
-            if (blocksGameInput) Blocking.Add(this);
+            if (isMenu && blocksGameInput) Blocking.Add(this);
+            BringToFront();
+
+            if (!isMenu) return;
+            if (closeButton != null) closeButton.onClick.AddListener(OnCloseClicked);
+            subscribedInput = InputManager.instance;
+            if (subscribedInput != null) subscribedInput.BackPressed += OnBackPressed;
         }
 
         private void OnDisable()
         {
             // Deactivated from outside (or by a scene unload): stop where it is; the pending callback is dropped.
             Blocking.Remove(this);
+            if (closeButton != null) closeButton.onClick.RemoveListener(OnCloseClicked);
+            if (subscribedInput != null) subscribedInput.BackPressed -= OnBackPressed;
+            subscribedInput = null;
+            RemoveFromStack();
+            RestoreCovered();
             StopAnimation();
             pendingHidden = null;
             if (group != null) group.blocksRaycasts = true;
@@ -87,16 +181,31 @@ namespace benjohnson
             IsShown = false;
         }
 
-        /// <summary>Activates the panel and slides it in from below the canvas. Cancels a hide in progress, whose callback is then not called.</summary>
+        /// <summary>
+        /// Activates the panel and slides it in from past the <see cref="SlideFrom"/> edge of the canvas. Cancels a
+        /// hide in progress, whose callback is then not called. A covered panel shows on top and is no longer covered.
+        /// </summary>
         public void Show()
+        {
+            Uncover();
+            ShowInternal();
+        }
+
+        private void ShowInternal()
         {
             CacheComponents();
             pendingHidden = null;
-            if (gameObject.activeSelf && IsShown) return; // Already shown or sliding in.
+            if (gameObject.activeSelf && IsShown) // Already shown or sliding in.
+            {
+                BringToFront();
+                return;
+            }
 
             bool wasVisible = gameObject.activeSelf && IsAnimating; // Mid-hide: slide back from where it is.
+            if (isMenu && hidesPanelsBelow) CoverShownPanels();
             IsShown = true;
             gameObject.SetActive(true);
+            BringToFront(); // OnEnable doesn't run when reversing a hide in progress.
 
             if (!wasVisible) rect.anchoredPosition = HiddenPosition();
             if (duration <= 0f || !isActiveAndEnabled)
@@ -108,10 +217,17 @@ namespace benjohnson
         }
 
         /// <summary>
-        /// Slides the panel out below the canvas, then deactivates it and calls <paramref name="onHidden"/> (unless
-        /// <see cref="Show"/> is called first). Already hidden: calls back straight away.
+        /// Slides the panel out past the <see cref="SlideFrom"/> edge of the canvas, then deactivates it and calls <paramref name="onHidden"/> (unless
+        /// <see cref="Show"/> is called first). Already hidden: calls back straight away. A covered panel stays hidden
+        /// and is no longer covered.
         /// </summary>
         public void Hide(Action onHidden = null)
+        {
+            Uncover();
+            HideInternal(onHidden);
+        }
+
+        private void HideInternal(Action onHidden)
         {
             CacheComponents();
             if (!gameObject.activeSelf)
@@ -123,6 +239,8 @@ namespace benjohnson
 
             IsShown = false;
             pendingHidden = onHidden;
+            RemoveFromStack(); // The panel below takes clicks again as this one starts sliding out.
+            RestoreCovered();
             if (duration <= 0f || !isActiveAndEnabled)
             {
                 Finish(false);
@@ -134,6 +252,8 @@ namespace benjohnson
         /// <summary>Hides at once, without sliding, and calls <paramref name="onHidden"/>.</summary>
         public void HideImmediate(Action onHidden = null)
         {
+            Uncover();
+            RestoreCovered();
             CacheComponents();
             IsShown = false;
             pendingHidden = onHidden;
@@ -160,11 +280,14 @@ namespace benjohnson
             if (!shown) onHidden?.Invoke();
         }
 
-        /// <summary>Whether <paramref name="target"/> is shown (or showing): its MenuPanel's <see cref="IsShown"/>, otherwise activeSelf.</summary>
+        /// <summary>
+        /// Whether <paramref name="target"/> is shown (or showing): its MenuPanel's <see cref="IsShown"/>, also true while
+        /// it is <see cref="IsCovered"/> (only out of the way for now); otherwise activeSelf.
+        /// </summary>
         public static bool GetShown(GameObject target)
         {
             if (target == null) return false;
-            if (target.TryGetComponent(out MenuPanel panel)) return panel.gameObject.activeSelf && panel.IsShown;
+            if (target.TryGetComponent(out MenuPanel panel)) return panel.IsCovered || (panel.gameObject.activeSelf && panel.IsShown);
             return target.activeSelf;
         }
 
@@ -182,23 +305,39 @@ namespace benjohnson
             }
         }
 
-        /// <summary>The anchored position that puts the panel's top edge just below the bottom of the root canvas.</summary>
+        /// <summary>The anchored position that puts the whole panel just past the <see cref="SlideFrom"/> edge of the root canvas.</summary>
         private Vector2 HiddenPosition()
         {
             Canvas canvas = GetComponentInParent<Canvas>(true);
             RectTransform parent = rect.parent as RectTransform;
             if (canvas == null || parent == null) return shownPosition;
 
+            // The canvas bounds in the parent's space.
             RectTransform root = (RectTransform)canvas.rootCanvas.transform;
             root.GetWorldCorners(Corners);
-            float canvasBottom = parent.InverseTransformPoint(Corners[0]).y;
+            Vector3 a = parent.InverseTransformPoint(Corners[0]);
+            Vector3 b = parent.InverseTransformPoint(Corners[2]);
+            Vector2 canvasMin = Vector2.Min(a, b);
+            Vector2 canvasMax = Vector2.Max(a, b);
 
-            // Where the top edge is when shown, in the parent's space (the panel may be mid-slide right now).
-            float shownY = rect.localPosition.y + (shownPosition.y - rect.anchoredPosition.y);
-            float shownTop = shownY + rect.rect.yMax * rect.localScale.y;
+            // The panel's bounds when shown, in the parent's space (it may be mid-slide right now).
+            Vector2 shownLocal = (Vector2)rect.localPosition + (shownPosition - rect.anchoredPosition);
+            Rect r = rect.rect;
+            Vector2 scale = rect.localScale;
+            Vector2 shownMin = shownLocal + Vector2.Scale(r.min, scale);
+            Vector2 shownMax = shownLocal + Vector2.Scale(r.max, scale);
 
-            float distance = Mathf.Max(0f, shownTop - canvasBottom) + extraDistance;
-            return shownPosition - new Vector2(0f, distance);
+            switch (slideFrom)
+            {
+                case Edge.Top:
+                    return shownPosition + new Vector2(0f, Mathf.Max(0f, canvasMax.y - shownMin.y) + extraDistance);
+                case Edge.Left:
+                    return shownPosition - new Vector2(Mathf.Max(0f, shownMax.x - canvasMin.x) + extraDistance, 0f);
+                case Edge.Right:
+                    return shownPosition + new Vector2(Mathf.Max(0f, canvasMax.x - shownMin.x) + extraDistance, 0f);
+                default:
+                    return shownPosition - new Vector2(0f, Mathf.Max(0f, shownMax.y - canvasMin.y) + extraDistance);
+            }
         }
 
         private void Animate(Vector2 target, AnimationCurve curve, bool showing)
@@ -226,7 +365,7 @@ namespace benjohnson
         private void Finish(bool showing)
         {
             StopAnimation();
-            group.blocksRaycasts = true;
+            ApplyRaycasts();
 
             if (showing)
             {
@@ -242,6 +381,98 @@ namespace benjohnson
             gameObject.SetActive(false);
             callback?.Invoke();
             Hidden?.Invoke();
+        }
+
+        private void OnCloseClicked()
+        {
+            // Skipped if a script on the same button has already hidden it, so its own Hide callback isn't dropped.
+            if (closeButtonHides && IsShown) Hide();
+        }
+
+        /// <summary>Back presses the Close Button, only on the top panel and only when it could be clicked.</summary>
+        private void OnBackPressed()
+        {
+            if (lastBackFrame == Time.frameCount) return;
+            if (!IsTopmost || IsAnimating || closeButton == null) return;
+            if (!closeButton.isActiveAndEnabled || !closeButton.IsInteractable()) return;
+
+            lastBackFrame = Time.frameCount;
+            closeButton.onClick.Invoke();
+        }
+
+        /// <summary>Hides every other panel shown right now, to show them again in <see cref="RestoreCovered"/>.</summary>
+        private void CoverShownPanels()
+        {
+            // Copied first: hiding a panel takes it off the stack.
+            List<MenuPanel> below = new List<MenuPanel>(Stack);
+            foreach (MenuPanel panel in below)
+            {
+                if (panel == null || panel == this || !panel.IsShown) continue;
+                panel.coveredBy = this;
+                covered.Add(panel);
+                panel.HideInternal(null);
+            }
+        }
+
+        /// <summary>Shows the panels this one covered again, in the order they were shown.</summary>
+        private void RestoreCovered()
+        {
+            if (covered.Count == 0) return;
+
+            List<MenuPanel> restore = new List<MenuPanel>(covered);
+            covered.Clear();
+            foreach (MenuPanel panel in restore)
+            {
+                // Skipped if destroyed, or shown or hidden by other code since (which uncovers it).
+                if (panel == null || panel.coveredBy != this) continue;
+                panel.coveredBy = null;
+                // Not while the game quits or the panel's scene unloads, when it is about to be destroyed anyway.
+                if (quitting || !panel.gameObject.scene.isLoaded) continue;
+                panel.ShowInternal();
+            }
+        }
+
+        /// <summary>Called when other code shows or hides this panel, which takes over from whoever covered it.</summary>
+        private void Uncover()
+        {
+            if (coveredBy == null) return;
+            coveredBy.covered.Remove(this);
+            coveredBy = null;
+        }
+
+        private void BringToFront()
+        {
+            if (!isMenu)
+            {
+                ApplyRaycasts();
+                return;
+            }
+
+            Stack.Remove(this);
+            Stack.Add(this);
+            RefreshStack();
+        }
+
+        private void RemoveFromStack()
+        {
+            if (Stack.Remove(this)) RefreshStack();
+        }
+
+        private static void RefreshStack()
+        {
+            Stack.RemoveAll(panel => panel == null);
+            foreach (MenuPanel panel in Stack)
+            {
+                panel.ApplyRaycasts();
+            }
+        }
+
+        /// <summary>Takes clicks only when resting (not sliding) and, for a menu, on top of every other shown panel.</summary>
+        private void ApplyRaycasts()
+        {
+            if (group == null) group = GetComponent<CanvasGroup>();
+            if (group == null) return;
+            group.blocksRaycasts = !IsAnimating && (!isMenu || IsTopmost);
         }
 
         private void StopAnimation()

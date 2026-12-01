@@ -158,6 +158,7 @@ where its `Owner` is the enemy:
 
 ## Not built yet
 
-- Charms (and charm rewards), once charms exist.
+- Charm rewards. (Charm bar icons are hooked up: `CharmIconView` is a source and shows `CharmDataSO`'s card; see
+  [Charms](Charms.md#charm-bar).)
 - Keyword tags in hand-written text and a `KeywordSO` for keywords that aren't statuses (Block, Striped).
 - Refreshing an open tooltip when its values change.

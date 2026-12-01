@@ -25,6 +25,7 @@ matches; between encounters, build the deck of tiles that fills the grid.
 | [Docs/Systems/TilesAndDeck.md](Docs/Systems/TilesAndDeck.md) | Tile data, the deck-as-pool, fillers, colours |
 | [Docs/Systems/Combat.md](Docs/Systems/Combat.md) | Health, block, statuses, damage pipeline, action queue, listeners |
 | [Docs/Systems/Encounter.md](Docs/Systems/Encounter.md) | Turn flow, enemy intents and countdowns, victory/defeat |
+| [Docs/Systems/Charms.md](Docs/Systems/Charms.md) | Passive run items: charm data and behaviour, board triggers, the charm bar |
 | [Docs/Systems/Coins.md](Docs/Systems/Coins.md) | Coin purse, coin tiles, the top bar counter and flying coins |
 | [Docs/Systems/Rewards.md](Docs/Systems/Rewards.md) | The reward screen after a win: reward sources on enemies, coin and tile-choice rewards |
 | [Docs/Systems/Tooltips.md](Docs/Systems/Tooltips.md) | Hover tooltips: cards, keywords, the controller and how to make things hoverable |

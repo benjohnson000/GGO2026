@@ -180,7 +180,12 @@ namespace ggo2026
                     matchFinder.FindMatches(cells, matches);
                     if (matches.Count == 0) return;
 
-                    foreach (MatchGroup group in matches) events.Add(new MatchEvent(group, cascade));
+                    foreach (MatchGroup group in matches)
+                    {
+                        MatchEvent matchEvent = new MatchEvent(group, cascade);
+                        events.Add(matchEvent);
+                        if (Combat != null) matchEvent.CombatEvents = Combat.NotifyMatch(matchEvent);
+                    }
 
                     // Combos are chosen before anything is destroyed, but placed after, into cells the match emptied.
                     if (combos != null)
@@ -373,9 +378,12 @@ namespace ggo2026
             if (tile == null) return;
 
             cells[cell.x, cell.y] = null;
-            events.Add(new TileDestroyedEvent(tile, cell));
+            TileDestroyedEvent destroyed = new TileDestroyedEvent(tile, cell, cause);
+            events.Add(destroyed);
             // Returned before refilling, so a destroyed tile can be redrawn straight away. Combos are discarded.
             pool.Return(tile);
+            // Listeners (charms) react before the tile's own effects fire.
+            if (Combat != null) destroyed.CombatEvents = Combat.NotifyTileDestroyed(destroyed);
 
             if (tile.HasEffects) pendingEffects.Add(new PendingEffect { Tile = tile, Cell = cell, Cause = cause, SwappedWith = swappedWith });
         }

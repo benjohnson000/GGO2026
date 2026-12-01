@@ -4,7 +4,7 @@
 a **global reward list** on `EncounterView` adds what every win gives (the tile choice). When the enemy dies,
 the UI scene's `RewardScreen` fills its list with one row per reward, the enemy's first. Clicking a row collects it and removes the
 row. The button under the list reads **Skip** while anything is left and **Continue** once everything is
-collected. Either way it closes the screen and starts the next fight (for now, the same fight reloaded).
+collected. Either way it closes the screen and loads the Events scene (`EncounterView.afterRewardsScene`).
 
 | Type | Role |
 |---|---|
@@ -52,7 +52,8 @@ Offers are rolled once per reward, so closing and reopening the screen shows the
    row is destroyed and the button label is refreshed. A tile reward opens the `TileChoiceScreen` first and is
    only claimed when a card is picked; Skip there returns to the list with the reward still in it.
 4. Skip/Continue hides the screen (uncollected rewards are lost) and calls `onFinished`, which runs
-   `EncounterView.Restart()`.
+   loads `EncounterView.afterRewardsScene` (default `Events`) through `SceneController`, or
+   `EncounterView.Restart()` if that field is empty.
 
 Without a `RewardScreen` (UI scene not loaded) a warning is logged and the fight just ends.
 
@@ -95,13 +96,16 @@ Without a `RewardScreen` (UI scene not loaded) a warning is logged and the fight
    `TileChoiceRewardSource` can still go here too, e.g. for an extra choice from a stronger enemy.
 8. Clear `EncounterView.victoryRoot` in the Game scene if the old victory panel should no longer show.
 9. To animate the screens, add a [`MenuPanel`](Utilities.md#menu-panels) to `RewardsList` and `Pick3Reward`. They
-   then slide up from the bottom to show and back down to hide; without one they just appear and disappear.
-   Opening the tile choice slides the reward list down while the cards slide up, and back again on pick or
-   Skip. Rows and cards are removed once their panel has slid out.
+   then slide in from the bottom (or the edge set in its Slide From field) to show and back out to hide;
+   without one they just appear and disappear.
+   Opening the tile choice slides the reward list out while the cards slide in, and back again on pick or
+   Skip. Rows and cards are removed once their panel has slid out. Leave `RewardsList`'s **Close Button** empty
+   so Escape can't skip the rewards. `Pick3Reward`'s Skip only goes back to the list (the reward stays), so it
+   can be its Close Button if Escape should back out of the tile choice.
 
 ## Not built yet
 
 - Plain tiles of the deck's least common colour (instead of a random one), now that a run deck exists.
 - Tile names or effect descriptions on the cards.
-- Charm rewards (charms don't exist yet), a next fight other than reloading this one, and a reward pool or rarity
+- Charm rewards (a `Reward` that calls `PlayerCharms.Add`; see [Charms](Charms.md)), a next fight after the Events scene, and a reward pool or rarity
   tiers (see DESIGN.md › Open Questions).

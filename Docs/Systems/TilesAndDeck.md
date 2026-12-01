@@ -108,6 +108,8 @@ e.g. playing the Game scene without the UI scene.
   falls behind. Projectiles are moved to the UI scene so they still land if the fight unloads.
 - While the deck menu is open the board ignores input (`MenuPanel.IsInputBlocked`, see
   [Utilities](Utilities.md#menu-panels)).
+- With **Hides Panels Below** on its `MenuPanel`, opening the deck menu slides out any screen already open (the
+  reward list or tile choice) and closing it slides that screen back in.
 - No run reset yet: losing reloads the fight with the same deck. Removing tiles and saving the deck between
   sessions aren't built.
 
@@ -128,7 +130,10 @@ e.g. playing the Game scene without the UI scene.
    - Flying tiles: `flyTarget` (the deck icon; defaults to the toggle button), `tileProjectile` (a
      **Projectile Style**, e.g. a white tile-shaped sprite with `tintWithTileColour` on; its renderers need a
      sorting layer/order above the UI canvas), `palette` (the board's), optional `pulseTarget` and `collectSound`
-4. Put `DeckMenu` after the other menus under `Canvas` so it draws on top. If it covers the top bar, give it a
+4. On `DeckMenu › panel`'s `MenuPanel`, tick **Hides Panels Below** so the deck replaces the reward screens
+   while open instead of sitting over them, and set **Close Button** to the same close button, so Escape closes
+   the deck.
+5. Put `DeckMenu` after the other menus under `Canvas` so it draws on top. If it covers the top bar, give it a
    close button, since the Deck button can't be clicked through it.
 
 ## TileDataSO

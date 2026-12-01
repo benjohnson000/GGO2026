@@ -25,7 +25,7 @@ namespace benjohnson
                 LoadUtility(utility);
 
             if (!string.IsNullOrEmpty(startupEnvironmentScene))
-                LoadEnvironment(startupEnvironmentScene);
+                LoadEnvironment(startupEnvironmentScene, startClosed: true);
         }
 
         /// <summary>
@@ -52,17 +52,19 @@ namespace benjohnson
         /// SHOULD BE CALLED WHEN CHANGING ENVIRONMENT SCENES, TRIGGERS TRANSITIONS
         /// Loads a new environment scene and unloads the current one if present.
         /// </summary>
-        public void LoadEnvironment(string sceneName, TransitionInfoSO transitionInfo = null)
+        /// <param name="startClosed">Start with the screen already covered and only play the open
+        /// (used for the startup scene).</param>
+        public void LoadEnvironment(string sceneName, TransitionInfoSO transitionInfo = null, bool startClosed = false)
         {
             if (transitioning) return;
             if (transitionInfo == null) transitionInfo = defaultTransition;
-            StartCoroutine(TransitionToScene(sceneName, transitionInfo));
+            StartCoroutine(TransitionToScene(sceneName, transitionInfo, startClosed));
         }
 
         /// <summary>
         /// LoadEnvironment helper method, triggers transition and switch scene coroutines
         /// </summary>
-        private IEnumerator TransitionToScene(string sceneName, TransitionInfoSO transitionInfo)
+        private IEnumerator TransitionToScene(string sceneName, TransitionInfoSO transitionInfo, bool startClosed)
         {
             transitioning = true;
             try
@@ -70,7 +72,8 @@ namespace benjohnson
                 yield return StartCoroutine(
                     TransitionController.instance.Transition(
                         transitionInfo,
-                        SwitchEnvironmentScene(sceneName)
+                        SwitchEnvironmentScene(sceneName),
+                        startClosed
                     )
                 );
             }

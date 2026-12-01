@@ -61,6 +61,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ggo2026::ggo2026.TileImage
   palette: {fileID: 11400000, guid: 2c39ddda4e672704888d53aaa6a36cac, type: 2}
   outlineShader: {fileID: 4800000, guid: 4fa8cfe8a7f494b49a07c23ca3f0950d, type: 3}
+  showTooltip: 1
 --- !u!114 &9177815062363301400
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -184,7 +185,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3873779788280459760, guid: a61e991bcb0db7e438c0bcd9be9fb874, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 1.07
+      value: 0.63
       objectReference: {fileID: 0}
     - target: {fileID: 3873779788280459760, guid: a61e991bcb0db7e438c0bcd9be9fb874, type: 3}
       propertyPath: m_SizeDelta.y
@@ -192,7 +193,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3873779788280459760, guid: a61e991bcb0db7e438c0bcd9be9fb874, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 0.535
+      value: 0.315
       objectReference: {fileID: 0}
     - target: {fileID: 3873779788280459760, guid: a61e991bcb0db7e438c0bcd9be9fb874, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -204,7 +205,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8161540990835664543, guid: a61e991bcb0db7e438c0bcd9be9fb874, type: 3}
       propertyPath: m_text
-      value: '+5
+      value: '5
 
 '
       objectReference: {fileID: 0}

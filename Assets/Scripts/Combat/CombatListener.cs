@@ -1,7 +1,7 @@
 namespace ggo2026
 {
     /// <summary>
-    /// Base for anything that changes or reacts to a fight: statuses, charms, enemy affixes. Every hook does
+    /// Base for anything that changes or reacts to a fight (and the board during it): statuses, charms, enemy affixes. Every hook does
     /// nothing by default; override only what you need.
     /// <para>
     /// <b>Modifiers</b> (<c>Modify*</c>) run only for listeners owned by the side they name: outgoing damage for the
@@ -93,5 +93,25 @@ namespace ggo2026
         public virtual void OnIntentChanged(Combat combat, IntentChangedEvent intentEvent) { }
 
         public virtual void OnCombatantDied(Combat combat, CombatantDiedEvent diedEvent) { }
+
+        /// <summary>
+        /// The fight is starting: after both sides' starting statuses, before the enemy's first intent and the player's
+        /// first swap. Not a turn start, so block gained here lasts until the enemy has acted.
+        /// </summary>
+        public virtual void OnFightStarted(Combat combat) { }
+
+        /// <summary>
+        /// The board matched a group of tiles, before they are destroyed and before their effects fire.
+        /// <see cref="MatchEvent.Cascade"/> is 0 for the swap's own matches. Doesn't run once the fight is over (the
+        /// victory finale). What this queues flies from the middle of the match.
+        /// </summary>
+        public virtual void OnMatch(Combat combat, MatchEvent matchEvent) { }
+
+        /// <summary>
+        /// A tile left the board: matched, fired by a swap, or hit by another tile's effect
+        /// (<see cref="TileDestroyedEvent.Cause"/>). Runs before the tile's own effects fire. Doesn't run once the fight is
+        /// over. What this queues flies from the tile.
+        /// </summary>
+        public virtual void OnTileDestroyed(Combat combat, TileDestroyedEvent destroyedEvent) { }
     }
 }

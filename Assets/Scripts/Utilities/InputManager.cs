@@ -5,7 +5,8 @@ using UnityEngine.InputSystem;
 namespace benjohnson
 {
     /// <summary>
-    /// Single place that reads the pointer (mouse, touch or pen) and re-broadcasts it as events, so gameplay
+    /// Single place that reads the pointer (mouse, touch or pen) and the back button (Escape, gamepad B) and
+    /// re-broadcasts them as events, so gameplay
     /// scripts never talk to the Input System directly. Lives in the persistent utilities scene.
     /// Positions are in screen pixels. Actions are defined in code, so no input asset needs wiring.
     /// Subclasses that override Awake MUST call base.Awake().
@@ -14,6 +15,7 @@ namespace benjohnson
     {
         private InputAction pressAction;
         private InputAction pointAction;
+        private InputAction backAction;
 
         /// <summary>Pointer went down at this screen position.</summary>
         public event Action<Vector2> PointerPressed;
@@ -23,6 +25,9 @@ namespace benjohnson
 
         /// <summary>Pointer moved to this screen position.</summary>
         public event Action<Vector2> PointerMoved;
+
+        /// <summary>Back was pressed (Escape, or the gamepad's east button). Closes the top menu, see MenuPanel.</summary>
+        public event Action BackPressed;
 
         /// <summary>Current pointer position in screen pixels.</summary>
         public Vector2 PointerPosition => pointAction != null ? pointAction.ReadValue<Vector2>() : Vector2.zero;
@@ -34,6 +39,8 @@ namespace benjohnson
 
             pressAction = new InputAction("Press", InputActionType.Button, "<Pointer>/press");
             pointAction = new InputAction("Point", InputActionType.Value, "<Pointer>/position");
+            backAction = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+            backAction.AddBinding("<Gamepad>/buttonEast");
         }
 
         private void OnEnable()
@@ -43,8 +50,10 @@ namespace benjohnson
             pressAction.performed += OnPress;
             pressAction.canceled += OnRelease;
             pointAction.performed += OnPoint;
+            backAction.performed += OnBack;
             pressAction.Enable();
             pointAction.Enable();
+            backAction.Enable();
         }
 
         private void OnDisable()
@@ -54,8 +63,10 @@ namespace benjohnson
             pressAction.performed -= OnPress;
             pressAction.canceled -= OnRelease;
             pointAction.performed -= OnPoint;
+            backAction.performed -= OnBack;
             pressAction.Disable();
             pointAction.Disable();
+            backAction.Disable();
         }
 
         protected override void OnDestroy()
@@ -63,6 +74,7 @@ namespace benjohnson
             base.OnDestroy();
             pressAction?.Dispose();
             pointAction?.Dispose();
+            backAction?.Dispose();
         }
 
         private void OnPress(InputAction.CallbackContext context)
@@ -73,6 +85,11 @@ namespace benjohnson
         private void OnRelease(InputAction.CallbackContext context)
         {
             PointerReleased?.Invoke(PointerPosition);
+        }
+
+        private void OnBack(InputAction.CallbackContext context)
+        {
+            BackPressed?.Invoke();
         }
 
         private void OnPoint(InputAction.CallbackContext context)

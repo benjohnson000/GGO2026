@@ -33,6 +33,9 @@ namespace ggo2026
         [Tooltip("Optional. Rewards every win gives, e.g. the tile choice, listed after the enemy's own rewards.")]
         [SerializeField] private RewardListSO globalRewards;
 
+        [Tooltip("Scene loaded when the reward screen closes (Skip or Continue). Must be in Build Settings. Empty reloads this fight.")]
+        [SerializeField] private string afterRewardsScene = "Events";
+
         [Tooltip("Optional. Shown when the player dies.")]
         [SerializeField] private GameObject defeatRoot;
 
@@ -119,7 +122,20 @@ namespace ggo2026
             if (defeatRoot != null) defeatRoot.SetActive(false);
             if (playerView != null) playerView.Bind(Combat.Player, Combat.PreviewDamage(Combat.Player), playerData.Poses, Combat);
             if (enemyView != null) enemyView.Bind(Combat.Enemy, Combat.PreviewDamage(Combat.Enemy), enemyData.Poses, Combat);
+            AddCharms();
             Play(Encounter.Begin());
+        }
+
+        /// <summary>Gives the player a fresh copy of each of the run's charms (<see cref="PlayerCharms"/>) for this fight.</summary>
+        private void AddCharms()
+        {
+            PlayerCharms charms = PlayerCharms.instance;
+            if (charms == null)
+            {
+                Debug.LogWarning($"{name}: no PlayerCharms found (is the UI scene loaded?), so this fight has no charms.", this);
+                return;
+            }
+            foreach (Charm charm in charms.CreateCharms()) Combat.AddListener(charm, Combat.Player);
         }
 
         /// <summary>
@@ -420,6 +436,12 @@ namespace ggo2026
             if (enemyView != null) enemyView.Apply(combatEvent);
             EventShown?.Invoke(combatEvent);
 
+            if (combatEvent is CharmTriggeredEvent triggered)
+            {
+                PlayerCharms charms = PlayerCharms.instance;
+                if (charms != null) charms.ShowTriggered(triggered.Data);
+            }
+
             if (combatEvent is CombatantDiedEvent died)
             {
                 bool playerWon = died.Target == Combat.Enemy;
@@ -430,8 +452,8 @@ namespace ggo2026
         }
 
         /// <summary>
-        /// Opens the UI scene's <see cref="RewardScreen"/> with this enemy's rewards, then the global ones. Continuing from it starts the next
-        /// fight, which for now means reloading this one (there is no map or run state yet).
+        /// Opens the UI scene's <see cref="RewardScreen"/> with this enemy's rewards, then the global ones. Continuing from it loads
+        /// <see cref="afterRewardsScene"/> (the Events scene), or reloads this fight when that is empty.
         /// </summary>
         private IEnumerator ShowRewardsAfterDelay()
         {
@@ -449,8 +471,26 @@ namespace ggo2026
             screen.Show(rewards, () =>
             {
                 // The fight's scene may already be unloading.
-                if (this != null) Restart();
+                if (this != null) LeaveAfterRewards();
             });
+        }
+
+        /// <summary>Loads <see cref="afterRewardsScene"/> once the rewards are closed, or reloads this fight if none is set.</summary>
+        private void LeaveAfterRewards()
+        {
+            if (string.IsNullOrEmpty(afterRewardsScene))
+            {
+                Restart();
+                return;
+            }
+
+            SceneController scenes = SceneController.instance;
+            if (scenes == null)
+            {
+                Debug.LogError($"{name}: no SceneController found, so '{afterRewardsScene}' can't load. Press Play from PersistentScene.", this);
+                return;
+            }
+            scenes.LoadEnvironment(afterRewardsScene);
         }
 
         /// <summary>Reloads this scene to start the fight again. Hook a restart button's OnClick to this.</summary>
@@ -467,8 +507,9 @@ namespace ggo2026
 
         private void ShowResult(bool playerWon)
         {
-            if (playerWon && victoryRoot != null) victoryRoot.SetActive(true);
-            if (!playerWon && defeatRoot != null) defeatRoot.SetActive(true);
+            // Slides in if the panel has a MenuPanel, otherwise just appears.
+            if (playerWon) MenuPanel.SetShown(victoryRoot, true);
+            else MenuPanel.SetShown(defeatRoot, true);
         }
 
         [ContextMenu("Debug: Damage Enemy")]

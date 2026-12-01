@@ -1,7 +1,7 @@
 # Ambient Birds
 
 Decorative birds that fly in from off screen, perch on a point in the scene, then fly away. No gameplay effect on
-their own, but [`BirdFlock`](#charm-hooks) exposes hooks for future charms.
+their own, but [`BirdFlock`](#charm-hooks) exposes hooks for charms.
 
 Code: `Assets/Scripts/Ambient/` (`ggo2026`). Prefab: `Assets/Prefabs/Bird.prefab`.
 
@@ -24,8 +24,8 @@ Code: `Assets/Scripts/Ambient/` (`ggo2026`). Prefab: `Assets/Prefabs/Bird.prefab
 
 ## Charm hooks
 
-Charms aren't built yet. `BirdFlock` is static so a charm (a `CombatListener`, see [Combat](Combat.md)) can use the
-birds without a reference to a scene object.
+`BirdFlock` is static so a [charm](Charms.md) can use the birds without a reference to a scene object: a `Charm`
+in a fight, or `CharmDataSO.OnGained` / `OnLost` for bonuses that last the run. No charm uses the birds yet.
 
 | Member | Use |
 |---|---|

@@ -9,13 +9,16 @@ namespace benjohnson
     [RequireComponent(typeof(Canvas))]
     public class TransitionController : Singleton<TransitionController>
     {
-        public IEnumerator Transition(TransitionInfoSO transition, IEnumerator switchSceneCallback)
+        /// <param name="startClosed">Skip the close animation and start with the screen already covered
+        /// (used on startup so the first scene only plays the open).</param>
+        public IEnumerator Transition(TransitionInfoSO transition, IEnumerator switchSceneCallback, bool startClosed = false)
         {
-            // Transition close
+            // Transition close (duration 0 snaps the behaviour straight to its fully closed state)
             TransitionBehavior tb = Instantiate(transition.close.behavior, transform);
             try
             {
-                yield return StartCoroutine(tb.Trigger(transition.close.duration, transition.close.color));
+                float closeDuration = startClosed ? 0f : transition.close.duration;
+                yield return StartCoroutine(tb.Trigger(closeDuration, transition.close.color));
 
                 // Switch scene
                 yield return StartCoroutine(switchSceneCallback);

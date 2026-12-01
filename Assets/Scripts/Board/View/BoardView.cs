@@ -553,14 +553,32 @@ namespace ggo2026
         }
 
         /// <summary>
-        /// Sends combat results to the encounter and coins to the coin counter, from <paramref name="next"/> up to the
-        /// first effect whose tile is still visible, and returns where it stopped. Tiles vanish in the order their
+        /// Sends combat results (of effects, and of charms reacting to matches and destroyed tiles) to the encounter and
+        /// coins to the coin counter, from <paramref name="next"/> up to the first one whose tile is still visible, and
+        /// returns where it stopped. Tiles vanish in the order their
         /// effects fired, so this never holds a vanished tile back, and combat events stay in the order they resolved.
         /// </summary>
         private int PlayEffectsOfVanishedTiles(List<BoardEvent> events, int next, int end)
         {
             for (; next < end; next++)
             {
+                // Charm reactions to a match or a destroyed tile fly from it once it has gone, in the default style.
+                if (events[next] is MatchEvent match)
+                {
+                    if (match.CombatEvents.Count == 0) continue;
+                    if (!HasVanished(match.Group.Tiles)) break;
+                    if (encounter != null) encounter.Play(match.CombatEvents, GetMatchCentre(match.Group), GetTileColour(match.Group.Tiles[0]));
+                    continue;
+                }
+                if (events[next] is TileDestroyedEvent destroyed)
+                {
+                    if (destroyed.CombatEvents.Count == 0) continue;
+                    if (views.ContainsKey(destroyed.Tile)) break;
+                    Vector3 cellPosition = transform.TransformPoint(CellToLocal(destroyed.Cell));
+                    if (encounter != null) encounter.Play(destroyed.CombatEvents, cellPosition, GetTileColour(destroyed.Tile));
+                    continue;
+                }
+
                 if (!(events[next] is TileEffectActivatedEvent activated)) continue;
 
                 CoinsGainedEvent coinsGained = activated as CoinsGainedEvent;
@@ -588,6 +606,32 @@ namespace ggo2026
         {
             // Only tiles with data have effects, so a tile that fired always has some.
             return tile.Data.GetShapeColor(settings.Palette);
+        }
+
+        /// <summary>The colour a tile's shape is drawn in, also for plain fillers without data (as <see cref="TileView"/> draws them).</summary>
+        private Color GetTileColour(Tile tile)
+        {
+            if (tile.Data != null) return tile.Data.GetShapeColor(settings.Palette);
+            return settings.Palette != null ? settings.Palette.GetSecondary(tile.Colour) : Color.white;
+        }
+
+        /// <summary>True once every tile of a match has popped away.</summary>
+        private bool HasVanished(IReadOnlyList<Tile> tiles)
+        {
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                if (views.ContainsKey(tiles[i])) return false;
+            }
+            return true;
+        }
+
+        /// <summary>The world position at the middle of a match's cells.</summary>
+        private Vector3 GetMatchCentre(MatchGroup group)
+        {
+            Vector3 sum = Vector3.zero;
+            IReadOnlyList<Vector2Int> cells = group.Cells;
+            for (int i = 0; i < cells.Count; i++) sum += CellToLocal(cells[i]);
+            return transform.TransformPoint(sum / Mathf.Max(1, cells.Count));
         }
 
         /// <summary>
@@ -735,6 +779,13 @@ namespace ggo2026
             subscribed = true;
         }
 
+        /// <summary>
+        /// Raised the moment the encounter advances, before anything plays: when a swap is accepted (with
+        /// <see cref="EncounterView.AdvanceSwap"/>'s steps) and when the turn is ended early (<see cref="EndTurn"/>'s
+        /// steps). For UI that should react to the player's input right away, e.g. the swap counter.
+        /// </summary>
+        public event System.Action<IReadOnlyList<EncounterStep>> EncounterAdvanced;
+
         /// <summary>True when the player could end their turn now: the board is idle, the fight is on and no menu is open.</summary>
         public bool CanEndTurn => encounter != null && encounter.Encounter != null && CanAcceptInput();
 
@@ -755,6 +806,7 @@ namespace ggo2026
             pendingTurnEvents = steps;
             pendingEvents = new List<BoardEvent>();
             TransitionToState(EBoardState.Animating);
+            EncounterAdvanced?.Invoke(steps);
         }
 
         private bool CanAcceptInput()
@@ -809,6 +861,7 @@ namespace ggo2026
             // Passives will fire between the two once they exist.
             if (encounter != null && IsAcceptedSwap(events)) pendingTurnEvents = encounter.AdvanceSwap();
             Play(events);
+            if (pendingTurnEvents != null) EncounterAdvanced?.Invoke(pendingTurnEvents);
         }
 
         private static bool IsAcceptedSwap(List<BoardEvent> events)
